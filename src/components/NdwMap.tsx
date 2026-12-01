@@ -150,6 +150,15 @@ function buildChargingPopupHtml(p: NdwChargingProperties): string {
   `;
 }
 
+export interface MapChargingPulseEffect {
+  key: string;
+  lngLat: [number, number];
+  type: 'plug_in' | 'unplug';
+  label: string;
+  startedAtPerfMs: number;
+  durationMs: number;
+}
+
 export interface NdwMapProps {
   boundary: MunicipalityBoundaryFeature | null;
   adjacentBoundaries: AdjacentBoundariesCollection | null;
@@ -161,6 +170,7 @@ export interface NdwMapProps {
     properties?: NdwChargingProperties;
     seq: number;
   } | null;
+  pulseEffects?: MapChargingPulseEffect[];
   onSelectFeature: (item: SelectedNdwItem | null) => void;
 }
 
@@ -172,6 +182,7 @@ export const NdwMap: React.FC<NdwMapProps> = ({
   charging,
   centerTrigger,
   flyToRequest,
+  pulseEffects,
   onSelectFeature,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -194,6 +205,9 @@ export const NdwMap: React.FC<NdwMapProps> = ({
   boundaryRef.current = boundary;
   const adjacentRef = useRef(adjacentBoundaries);
   adjacentRef.current = adjacentBoundaries;
+  const pulseEffectsRef = useRef<MapChargingPulseEffect[]>(pulseEffects || []);
+  pulseEffectsRef.current = pulseEffects || [];
+  const pulseRafRef = useRef<number | null>(null);
 
   useEffect(() => {
     const m = new Map<string, NdwChargingProperties>();
@@ -314,11 +328,11 @@ export const NdwMap: React.FC<NdwMapProps> = ({
             ['linear'],
             ['zoom'],
             8,
-            ['case', ['==', ['get', 'is_fast_charger'], true], 5.5, 3.5],
+            ['case', ['==', ['get', 'is_fast_charger'], true], 5.5, 3.8],
             12,
-            ['case', ['==', ['get', 'is_fast_charger'], true], 8.5, 5.5],
+            ['case', ['==', ['get', 'is_fast_charger'], true], 8.5, 5.8],
             16,
-            ['case', ['==', ['get', 'is_fast_charger'], true], 12, 8],
+            ['case', ['==', ['get', 'is_fast_charger'], true], 12, 8.2],
           ],
           'circle-color': [
             'case',
@@ -326,25 +340,104 @@ export const NdwMap: React.FC<NdwMapProps> = ({
             '#ef4444',
             ['==', ['get', 'has_outage'], true],
             '#f87171',
-            ['==', ['get', 'status'], 'available'],
-            '#22c55e',
+            [
+              'all',
+              ['>', ['coalesce', ['get', 'occupied_connectors'], 0], 0],
+              ['>', ['coalesce', ['get', 'available_connectors'], 0], 0],
+            ],
+            '#eab308', // Gedeeltelijk bezet (bijv. 1 van 2 stekkers bezet)
             ['==', ['get', 'status'], 'occupied'],
-            '#f59e0b',
+            '#f97316', // Volledig bezet
+            ['==', ['get', 'status'], 'available'],
+            '#22c55e', // Volledig vrij
             '#60756a',
           ],
           'circle-stroke-width': [
             'case',
             ['==', ['get', 'is_fast_charger'], true],
             2.2,
+            [
+              'all',
+              ['>', ['coalesce', ['get', 'occupied_connectors'], 0], 0],
+              ['>', ['coalesce', ['get', 'available_connectors'], 0], 0],
+            ],
+            2.0,
             1.4,
           ],
           'circle-stroke-color': [
             'case',
             ['==', ['get', 'is_fast_charger'], true],
             '#fbbf24',
+            [
+              'all',
+              ['>', ['coalesce', ['get', 'occupied_connectors'], 0], 0],
+              ['>', ['coalesce', ['get', 'available_connectors'], 0], 0],
+            ],
+            '#22c55e', // Groene rand om amber kern = deels vrij, deels bezet
             '#060e0a',
           ],
           'circle-opacity': 0.94,
+        },
+      });
+    }
+
+    if (!map.getSource('ndw-charging-pulses')) {
+      map.addSource('ndw-charging-pulses', {
+        type: 'geojson',
+        data: EMPTY_FC as any,
+      });
+    }
+
+    if (!map.getLayer('ndw-charging-pulse-wave1')) {
+      map.addLayer({
+        id: 'ndw-charging-pulse-wave1',
+        type: 'circle',
+        source: 'ndw-charging-pulses',
+        paint: {
+          'circle-radius': ['get', 'r1'],
+          'circle-color': ['get', 'color'],
+          'circle-opacity': ['get', 'fillOpacity1'],
+          'circle-stroke-width': 2.6,
+          'circle-stroke-color': ['get', 'color'],
+          'circle-stroke-opacity': ['get', 'strokeOpacity1'],
+        },
+      });
+    }
+
+    if (!map.getLayer('ndw-charging-pulse-wave2')) {
+      map.addLayer({
+        id: 'ndw-charging-pulse-wave2',
+        type: 'circle',
+        source: 'ndw-charging-pulses',
+        paint: {
+          'circle-radius': ['get', 'r2'],
+          'circle-color': ['get', 'color'],
+          'circle-opacity': 0,
+          'circle-stroke-width': 1.8,
+          'circle-stroke-color': ['get', 'accentColor'],
+          'circle-stroke-opacity': ['get', 'strokeOpacity2'],
+        },
+      });
+    }
+
+    if (!map.getLayer('ndw-charging-pulse-label')) {
+      map.addLayer({
+        id: 'ndw-charging-pulse-label',
+        type: 'symbol',
+        source: 'ndw-charging-pulses',
+        layout: {
+          'text-field': ['get', 'label'],
+          'text-size': 11,
+          'text-offset': [0, -1.75],
+          'text-anchor': 'bottom',
+          'text-allow-overlap': true,
+          'text-ignore-placement': true,
+        },
+        paint: {
+          'text-color': ['get', 'accentColor'],
+          'text-halo-color': '#060e0a',
+          'text-halo-width': 2,
+          'text-opacity': ['get', 'labelOpacity'],
         },
       });
     }
@@ -485,6 +578,88 @@ export const NdwMap: React.FC<NdwMapProps> = ({
     const src = map.getSource('ndw-charging') as maplibregl.GeoJSONSource | undefined;
     src?.setData(charging as any);
   }, [charging]);
+
+  // 60fps WebGL pulse animation loop for plug-in (aansluiten) and unplug (loskoppelen) effects
+  useEffect(() => {
+    if (pulseRafRef.current !== null) {
+      cancelAnimationFrame(pulseRafRef.current);
+      pulseRafRef.current = null;
+    }
+
+    const activeList = pulseEffects || [];
+    const map = mapRef.current;
+    if (!map || !styleReadyRef.current) return;
+    const src = map.getSource('ndw-charging-pulses') as maplibregl.GeoJSONSource | undefined;
+    if (!src) return;
+
+    if (activeList.length === 0) {
+      src.setData(EMPTY_FC as any);
+      return;
+    }
+
+    const tick = () => {
+      const m = mapRef.current;
+      if (!m || !styleReadyRef.current) return;
+      const pulseSrc = m.getSource('ndw-charging-pulses') as maplibregl.GeoJSONSource | undefined;
+      if (!pulseSrc) return;
+
+      const now = performance.now();
+      const features: any[] = [];
+      let stillActive = false;
+
+      for (const eff of pulseEffectsRef.current) {
+        const elapsed = now - eff.startedAtPerfMs;
+        if (elapsed < 0 || elapsed >= eff.durationMs) continue;
+        stillActive = true;
+
+        const t = Math.min(1, Math.max(0, elapsed / eff.durationMs));
+        const easeOut = 1 - Math.pow(1 - t, 3);
+        const t2 = Math.min(1, Math.max(0, (t - 0.16) / 0.84));
+        const easeOut2 = 1 - Math.pow(1 - t2, 3);
+
+        const isPlugIn = eff.type === 'plug_in';
+        // Plug-in: energetic outward expanding amber shockwave; Unplug: contracting-release emerald halo
+        const r1 = isPlugIn ? 7 + easeOut * 30 : 28 - easeOut * 19;
+        const r2 = isPlugIn ? 6 + easeOut2 * 22 : 8 + easeOut2 * 24;
+        const strokeOpacity1 = Math.max(0, (1 - t) * 0.95);
+        const fillOpacity1 = Math.max(0, (1 - t) * (isPlugIn ? 0.34 : 0.22));
+        const strokeOpacity2 = t > 0.16 ? Math.max(0, (1 - t2) * 0.8) : 0;
+        const labelOpacity = t < 0.15 ? t / 0.15 : t > 0.72 ? Math.max(0, (1 - t) / 0.28) : 1;
+
+        features.push({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: eff.lngLat },
+          properties: {
+            r1,
+            r2,
+            color: isPlugIn ? '#f59e0b' : '#10b981',
+            accentColor: isPlugIn ? '#fde68a' : '#6ee7b7',
+            strokeOpacity1,
+            fillOpacity1,
+            strokeOpacity2,
+            label: eff.label,
+            labelOpacity,
+          },
+        });
+      }
+
+      pulseSrc.setData({ type: 'FeatureCollection', features } as any);
+
+      if (stillActive) {
+        pulseRafRef.current = requestAnimationFrame(tick);
+      } else {
+        pulseRafRef.current = null;
+      }
+    };
+
+    pulseRafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (pulseRafRef.current !== null) {
+        cancelAnimationFrame(pulseRafRef.current);
+        pulseRafRef.current = null;
+      }
+    };
+  }, [pulseEffects]);
 
   // Center GM1708 trigger
   useEffect(() => {

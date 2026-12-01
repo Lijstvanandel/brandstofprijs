@@ -4,7 +4,10 @@ export const OSL_ISSUER = 'https://onafhankelijksteenwijkerland.nl';
 export const OSL_AUTHORIZE_URL = `${OSL_ISSUER}/authorize`;
 export const OSL_TOKEN_ENDPOINT = `${OSL_ISSUER}/api/auth/token`;
 export const OSL_LOGOUT_UI_URL = `${OSL_ISSUER}/sso/logout`;
-export const OSL_CLIENT_ID = 'vliegverkeer-radar';
+export const OSL_DEFAULT_APP_ORIGIN = 'https://brandstofprijs.onafhankelijksteenwijkerland.nl';
+export const OSL_CLIENT_ID =
+  ((import.meta as any)?.env?.VITE_OSL_CLIENT_ID as string | undefined)?.trim() ||
+  'vliegverkeer-radar';
 export const OSL_SCOPES = 'openid profile email export:csv export:json';
 
 export type ExportFormat = 'csv' | 'json';
@@ -25,7 +28,16 @@ export interface PendingHeelNlAction {
   type: 'enable_heel_nl';
 }
 
-export type PendingOslAction = PendingNdwExportAction | PendingHeelNlAction;
+export interface PendingTimelineSpeedAction {
+  type: 'set_timeline_speed';
+  speed: 4 | 8;
+  range: 'day' | 'week';
+}
+
+export type PendingOslAction =
+  | PendingNdwExportAction
+  | PendingHeelNlAction
+  | PendingTimelineSpeedAction;
 
 export interface OslUserProfile {
   sub?: string;
@@ -98,13 +110,15 @@ export function getOslRedirectUri(): string {
       protocol === 'https:' &&
       (hostname === 'onafhankelijksteenwijkerland.nl' ||
         hostname.endsWith('.onafhankelijksteenwijkerland.nl') ||
+        hostname === 'steenwijkerland.nl' ||
+        hostname.endsWith('.steenwijkerland.nl') ||
         hostname === 'scientiarum.nl' ||
         hostname.endsWith('.scientiarum.nl'))
     ) {
       return `${origin}/sso/callback`;
     }
   }
-  return 'https://vliegverkeer.onafhankelijksteenwijkerland.nl/sso/callback';
+  return `${OSL_DEFAULT_APP_ORIGIN}/sso/callback`;
 }
 
 export function decodeJwtPayload<T = Record<string, any>>(token?: string | null): T | null {
@@ -310,8 +324,12 @@ export async function refreshOslAccessToken(refreshToken: string): Promise<OslAu
 export function buildOslLogoutUiUrl(returnUrl?: string): string {
   const target =
     returnUrl ||
-    (typeof window !== 'undefined'
+    (typeof window !== 'undefined' &&
+    window.location.protocol === 'https:' &&
+    (window.location.hostname.endsWith('.onafhankelijksteenwijkerland.nl') ||
+      window.location.hostname.endsWith('.steenwijkerland.nl') ||
+      window.location.hostname.endsWith('.scientiarum.nl'))
       ? `${window.location.origin}/`
-      : 'https://vliegverkeer.onafhankelijksteenwijkerland.nl/');
+      : `${OSL_DEFAULT_APP_ORIGIN}/`);
   return `${OSL_LOGOUT_UI_URL}?redirect_uri=${encodeURIComponent(target)}`;
 }

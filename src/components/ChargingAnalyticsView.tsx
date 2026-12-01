@@ -9,8 +9,11 @@ import {
   Filter,
   Loader2,
   Lock,
+  LogIn,
+  LogOut,
   MapPin,
   Search,
+  ShieldCheck,
   TrendingDown,
   TrendingUp,
   Zap,
@@ -20,7 +23,8 @@ import {
   ChargingOperatorRanking,
   ChargingStationSummary,
 } from '../types/ndw';
-import { ExportFormat } from '../lib/oslAuth';
+import { ExportFormat, OslUserProfile, buildOslLogoutUiUrl } from '../lib/oslAuth';
+import { OccupancyStockChart } from './OccupancyStockChart';
 
 export type AnalyticsTab = 'rankings' | 'fast' | 'operators' | 'outages' | 'tariffs';
 
@@ -30,9 +34,15 @@ interface ChargingAnalyticsViewProps {
   onTabChange: (tab: AnalyticsTab) => void;
   onFocusStation: (station: ChargingStationSummary) => void;
   onFilterOperatorOnMap: (operatorName: string) => void;
+  onOpenTimeline: (range: 'day' | 'week') => void;
   onExport: (format: ExportFormat) => void;
   isExporting: boolean;
   oslAuthenticated: boolean;
+  oslUser: OslUserProfile | null;
+  oslAuthenticating: boolean;
+  oslAuthError: string | null;
+  onOslLogin: () => void;
+  onOslLogout: () => void;
 }
 
 function formatDuration(min: number | null | undefined): string {
@@ -161,10 +171,18 @@ export const ChargingAnalyticsView: React.FC<ChargingAnalyticsViewProps> = ({
   onTabChange,
   onFocusStation,
   onFilterOperatorOnMap,
+  onOpenTimeline,
   onExport,
   isExporting,
   oslAuthenticated,
+  oslUser,
+  oslAuthenticating,
+  oslAuthError,
+  onOslLogin,
+  onOslLogout,
 }) => {
+  const oslDisplayName =
+    oslUser?.name || oslUser?.username || oslUser?.email || (oslUser?.sub ? `ID ${oslUser.sub}` : 'OSL-gebruiker');
   const [regularScope, setRegularScope] = useState<'regular' | 'all'>('regular');
   const [operatorSort, setOperatorSort] = useState<
     'popularity' | 'connectors' | 'occupancy' | 'price'
@@ -209,8 +227,9 @@ export const ChargingAnalyticsView: React.FC<ChargingAnalyticsViewProps> = ({
     );
   }
 
-  const { totals, occupancy_duration, tariffs, rankings, outages, hourly_trend } = analytics;
-  const maxTrendPct = Math.max(25, ...hourly_trend.map((h) => h.avg_occupancy_pct));
+  const { totals, occupancy_duration, tariffs, rankings, outages, hourly_trend, hourly_trend_7d, peaks_24h } =
+    analytics;
+  const operationalConnectors = Math.max(0, totals.total_connectors - totals.out_of_order_connectors);
 
   return (
     <div className="flex-1 overflow-y-auto bg-[#060e0a] px-4 lg:px-6 py-5">
@@ -257,6 +276,79 @@ export const ChargingAnalyticsView: React.FC<ChargingAnalyticsViewProps> = ({
               )}
               <span>Export JSON</span>
             </button>
+          </div>
+        </div>
+
+        {/* OSL SSO Statusbalk (https://onafhankelijksteenwijkerland.nl -> brandstofprijs.onafhankelijksteenwijkerland.nl) */}
+        <div className="bg-[#0b1a13] border border-[#1b3829] rounded-[4px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-[11.5px]">
+          <div className="flex items-center gap-2 text-[#9bb0a4] min-w-0">
+            {oslAuthenticated ? (
+              <>
+                <ShieldCheck className="w-4 h-4 text-[#10b981] shrink-0" />
+                <span className="truncate">
+                  OSL SSO actief:{' '}
+                  <strong className="text-[#f5f6f4] font-mono">{oslDisplayName}</strong>
+                  {oslUser?.email && oslUser.email !== oslDisplayName && (
+                    <span className="text-[#60756a]"> ({oslUser.email})</span>
+                  )}
+                  {oslUser?.role && (
+                    <span className="text-[#f59e0b] font-mono"> · {oslUser.role}</span>
+                  )}
+                </span>
+              </>
+            ) : (
+              <>
+                <Lock className="w-3.5 h-3.5 text-[#f59e0b] shrink-0" />
+                <span>
+                  Dataset-export (.CSV / .JSON) en 4×/8× tijdlijn vereisen eenmalig inloggen via{' '}
+                  <strong className="text-[#f5f6f4]">onafhankelijksteenwijkerland.nl</strong>
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {oslAuthError && (
+              <span className="font-mono text-[10.5px] text-[#ef4444] max-w-[280px] truncate" title={oslAuthError}>
+                {oslAuthError}
+              </span>
+            )}
+            {oslAuthenticated ? (
+              <>
+                <a
+                  href={buildOslLogoutUiUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onOslLogout()}
+                  className="px-2.5 py-1 rounded-[4px] bg-[#060e0a] hover:bg-[#10251c] border border-[#1b3829] text-[#9bb0a4] hover:text-[#f5f6f4] text-[11px] font-semibold transition-colors whitespace-nowrap"
+                  title="Log ook uit bij de centrale OSL SSO-server"
+                >
+                  Centrale uitlog
+                </a>
+                <button
+                  type="button"
+                  onClick={onOslLogout}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-[#060e0a] hover:bg-[#ef4444]/15 border border-[#1b3829] hover:border-[#ef4444]/40 text-[#9bb0a4] hover:text-[#f5f6f4] text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <LogOut className="w-3 h-3" />
+                  <span>Uitloggen</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={onOslLogin}
+                disabled={oslAuthenticating}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[4px] bg-[#162f23] hover:bg-[#1e3f2f] border border-[#437257] text-[#f59e0b] text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+              >
+                {oslAuthenticating ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <LogIn className="w-3.5 h-3.5" />
+                )}
+                <span>{oslAuthenticating ? 'OSL login open...' : 'Inloggen met OSL'}</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -505,46 +597,18 @@ export const ChargingAnalyticsView: React.FC<ChargingAnalyticsViewProps> = ({
               />
             </div>
 
-            {/* Hourly GM1708 Occupancy Trend */}
-            {hourly_trend.length > 0 && (
-              <div className="bg-[#0b1a13] border border-[#1b3829] rounded-[4px] p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <div>
-                    <h3 className="text-[13px] font-bold text-[#f5f6f4]">
-                      Verloop bezettingsgraad GM1708 per uur
-                    </h3>
-                    <p className="text-[11px] text-[#9bb0a4]">
-                      Meting gestart op {formatShortDate(analytics.tracking_since)} ·{' '}
-                      {analytics.observed_polls} metingen
-                    </p>
-                  </div>
-                  <span className="font-mono text-[11px] text-[#f59e0b]">
-                    Gem. {totals.avg_occupancy_pct.toFixed(1)}% bezet
-                  </span>
-                </div>
-                <div className="flex items-end gap-1.5 h-24 pt-2">
-                  {hourly_trend.map((pt) => {
-                    const heightPct = Math.max(6, Math.round((pt.avg_occupancy_pct / maxTrendPct) * 100));
-                    return (
-                      <div
-                        key={pt.hour_iso}
-                        className="flex-1 flex flex-col items-center justify-end gap-1 min-w-[24px]"
-                        title={`${pt.label}: ${pt.avg_occupancy_pct.toFixed(1)}% bezet (${pt.avg_occupied_connectors.toFixed(0)} laadpunten)`}
-                      >
-                        <span className="font-mono text-[9.5px] text-[#9bb0a4]">
-                          {pt.avg_occupancy_pct.toFixed(0)}%
-                        </span>
-                        <div
-                          className="w-full max-w-[36px] bg-[#f59e0b]/80 hover:bg-[#fbbf24] rounded-t-[2px] transition-colors"
-                          style={{ height: `${heightPct}%` }}
-                        />
-                        <span className="font-mono text-[9.5px] text-[#60756a]">{pt.label}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+            {/* Interactive Stock-Ticker Style GM1708 Hourly Occupancy Chart */}
+            <OccupancyStockChart
+              trend24h={hourly_trend}
+              trend7d={hourly_trend_7d || []}
+              currentOccupancyPct={totals.current_occupancy_pct}
+              avgOccupancyPct={totals.avg_occupancy_pct}
+              totalOperationalConnectors={operationalConnectors}
+              trackingSince={analytics.tracking_since}
+              observedPolls={analytics.observed_polls}
+              peaks24h={peaks_24h}
+              onOpenTimeline={onOpenTimeline}
+            />
           </div>
         )}
 

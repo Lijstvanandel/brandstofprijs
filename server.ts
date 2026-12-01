@@ -136,6 +136,20 @@ async function startServer() {
     }
   });
 
+  // 4b. GM1708 Laadpalen Tijdlijn (per dag / per week) met aansluit- en afkoppelpieken
+  app.get('/api/ndw/charging/timeline', (req, res) => {
+    try {
+      const rawRange = String(req.query.range || 'day').toLowerCase();
+      const range = rawRange === 'week' ? 'week' : 'day';
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json(ndwWorker.getChargingTimeline(range));
+    } catch (err: any) {
+      return res
+        .status(500)
+        .json({ error: err?.message || 'Fout bij opbouwen GM1708 laadpalen-tijdlijn' });
+    }
+  });
+
   // 5. Handmatige refresh trigger (met server-side rate-limit bescherming)
   app.post('/api/ndw/refresh', async (_req, res) => {
     try {

@@ -9,6 +9,7 @@ import {
   LogOut,
   Map as MapIcon,
   Menu,
+  Play,
   RefreshCw,
   Search,
   X,
@@ -25,7 +26,7 @@ export interface SearchCandidate {
   properties: NdwChargingProperties;
 }
 
-export type AppViewMode = 'map' | 'analytics';
+export type AppViewMode = 'map' | 'timeline' | 'analytics';
 
 interface NdwTopBarProps {
   scope: NdwScope;
@@ -161,6 +162,20 @@ export const NdwTopBar: React.FC<NdwTopBarProps> = ({
           <button
             type="button"
             role="tab"
+            aria-selected={viewMode === 'timeline'}
+            onClick={() => onViewModeChange('timeline')}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold rounded-[3px] transition-colors whitespace-nowrap cursor-pointer ${
+              viewMode === 'timeline'
+                ? 'bg-[#162f23] text-[#38bdf8]'
+                : 'text-[#9bb0a4] hover:text-[#f5f6f4]'
+            }`}
+          >
+            <Play className="w-3.5 h-3.5 text-[#38bdf8]" />
+            <span>Tijdlijn</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={viewMode === 'analytics'}
             onClick={() => onViewModeChange('analytics')}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold rounded-[3px] transition-colors whitespace-nowrap cursor-pointer ${
@@ -292,22 +307,22 @@ export const NdwTopBar: React.FC<NdwTopBarProps> = ({
                 <span>Heel NL</span>
               </button>
             </div>
-
-            {oslAuthenticated && (
-              <button
-                type="button"
-                onClick={onOslLogout}
-                title={`Uitloggen uit OSL SSO (${oslUser?.name || oslUser?.email || 'ingelogd'})`}
-                className="inline-flex items-center justify-center h-8 w-8 rounded-[4px] border border-[#1b3829] bg-[#060e0a] text-[#9bb0a4] hover:text-[#ef4444] hover:border-[#ef4444]/40 transition-colors cursor-pointer"
-                aria-label="Uitloggen OSL SSO"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-              </button>
-            )}
           </div>
         )}
 
-        {viewMode === 'map' && (
+        {oslAuthenticated && (
+          <button
+            type="button"
+            onClick={onOslLogout}
+            title={`Uitloggen uit OSL SSO (${oslUser?.name || oslUser?.email || 'ingelogd'})`}
+            className="inline-flex items-center justify-center h-8 w-8 rounded-[4px] border border-[#1b3829] bg-[#060e0a] text-[#9bb0a4] hover:text-[#ef4444] hover:border-[#ef4444]/40 transition-colors cursor-pointer"
+            aria-label="Uitloggen OSL SSO"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </button>
+        )}
+
+        {(viewMode === 'map' || viewMode === 'timeline') && (
           <button
             type="button"
             onClick={onCenterGm1708}

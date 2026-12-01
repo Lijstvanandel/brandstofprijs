@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ChargingStationSummary,
+  ChargingTimelineRange,
   DEFAULT_NDW_VISIBILITY,
   NdwChargingProperties,
   NdwGeoJsonCollection,
@@ -18,6 +19,7 @@ import { NdwMap } from './components/NdwMap';
 import { NdwDetailDrawer } from './components/NdwDetailDrawer';
 import { NdwStatusModal } from './components/NdwStatusModal';
 import { AnalyticsTab, ChargingAnalyticsView } from './components/ChargingAnalyticsView';
+import { ChargingTimelineView, SpeedMultiplier } from './components/ChargingTimelineView';
 import { AttributionFooter } from './components/AttributionFooter';
 import { EmbedDataproductModal } from './components/EmbedDataproductModal';
 
@@ -30,6 +32,8 @@ export default function App() {
 
   const [scope, setScope] = useState<NdwScope>('gm1708');
   const [viewMode, setViewMode] = useState<AppViewMode>('map');
+  const [timelineRange, setTimelineRange] = useState<ChargingTimelineRange>('day');
+  const [requestedTimelineSpeed, setRequestedTimelineSpeed] = useState<SpeedMultiplier | null>(null);
   const [analyticsTab, setAnalyticsTab] = useState<AnalyticsTab>('rankings');
   const [visibility, setVisibility] = useState<NdwLayerVisibility>(DEFAULT_NDW_VISIBILITY);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
@@ -109,9 +113,26 @@ export default function App() {
     if (action.type === 'enable_heel_nl') {
       setScope('all');
     } else if (action.type === 'export') {
+      setViewMode('analytics');
       void executeDownload(action.format);
+    } else if (action.type === 'set_timeline_speed') {
+      setTimelineRange(action.range);
+      setRequestedTimelineSpeed(action.speed);
+      setViewMode('timeline');
     }
   }, [oslAuth, executeDownload]);
+
+  const handleRequestSsoTimelineSpeed = useCallback(
+    async (speed: 4 | 8, range: ChargingTimelineRange) => {
+      const token = await oslAuth.getValidAccessToken();
+      if (!token) {
+        void oslAuth.startLogin({ type: 'set_timeline_speed', speed, range });
+        return;
+      }
+      setRequestedTimelineSpeed(speed);
+    },
+    [oslAuth]
+  );
 
   const handleScopeChange = useCallback(
     async (nextScope: NdwScope) => {
@@ -237,6 +258,12 @@ export default function App() {
     setSidebarOpen(false);
   }, []);
 
+  const handleOpenTimeline = useCallback((range: ChargingTimelineRange = 'day') => {
+    setTimelineRange(range);
+    setViewMode('timeline');
+    setSidebarOpen(false);
+  }, []);
+
   return (
     <div className="h-screen w-screen flex flex-col bg-[#060e0a] text-[#f5f6f4] overflow-hidden select-none">
       <NdwTopBar
@@ -309,6 +336,19 @@ export default function App() {
               <NdwDetailDrawer selected={selected} onClose={() => setSelected(null)} />
             </div>
           </>
+        ) : viewMode === 'timeline' ? (
+          <ChargingTimelineView
+            initialRange={timelineRange}
+            requestedSpeed={requestedTimelineSpeed}
+            onConsumeRequestedSpeed={() => setRequestedTimelineSpeed(null)}
+            boundary={boundary}
+            adjacentBoundaries={adjacentBoundaries}
+            liveCharging={ndwData.charging}
+            centerTrigger={centerTrigger}
+            oslAuthenticated={oslAuth.isAuthenticated}
+            oslAuthenticating={oslAuth.isAuthenticating}
+            onRequestSsoSpeed={(sp, rng) => void handleRequestSsoTimelineSpeed(sp, rng)}
+          />
         ) : (
           <ChargingAnalyticsView
             analytics={ndwData.analytics}
@@ -316,9 +356,18 @@ export default function App() {
             onTabChange={setAnalyticsTab}
             onFocusStation={handleFocusStationSummary}
             onFilterOperatorOnMap={handleFilterOperatorOnMap}
+            onOpenTimeline={handleOpenTimeline}
             onExport={(fmt) => void executeDownload(fmt)}
             isExporting={isExporting}
             oslAuthenticated={oslAuth.isAuthenticated}
+            oslUser={oslAuth.user}
+            oslAuthenticating={oslAuth.isAuthenticating}
+            oslAuthError={oslAuth.authError}
+            onOslLogin={() => void oslAuth.startLogin(null)}
+            onOslLogout={() => {
+              void oslAuth.logout();
+              setScope('gm1708');
+            }}
           />
         )}
       </main>

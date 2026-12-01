@@ -11,6 +11,8 @@ import {
 } from '../types/radar';
 import {
   ChargingAnalyticsResponse,
+  ChargingTimelineRange,
+  ChargingTimelineResponse,
   NdwChargingProperties,
   NdwChargingTariffSummary,
   NdwGeoJsonCollection,
@@ -308,6 +310,10 @@ export class NdwWorker {
 
   public getChargingAnalytics(): ChargingAnalyticsResponse {
     return this.chargingStatsStore.computeAnalytics(this.chargingLayer.gm1708Features);
+  }
+
+  public getChargingTimeline(range: ChargingTimelineRange): ChargingTimelineResponse {
+    return this.chargingStatsStore.computeTimeline(this.chargingLayer.gm1708Features, range);
   }
 
   public exportChargingCsv(): { filename: string; content: string } {

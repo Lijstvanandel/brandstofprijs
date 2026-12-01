@@ -92,6 +92,7 @@ export interface NdwChargingProperties {
   in_gm1708: boolean;
   in_region: boolean;
   // Live GM1708 occupancy metrics injected by ChargingStatsStore
+  occupied_connectors?: number;
   occupancy_pct?: number | null;
   avg_session_min?: number | null;
   active_session_min?: number | null;
@@ -201,11 +202,94 @@ export interface ChargingOperatorRanking {
 
 export interface ChargingHourlyTrendPoint {
   hour_iso: string;
+  ts_ms: number;
   label: string;
+  day_label: string;
   samples: number;
   avg_occupancy_pct: number;
+  open_occupancy_pct: number;
+  high_occupancy_pct: number;
+  low_occupancy_pct: number;
+  close_occupancy_pct: number;
   avg_occupied_connectors: number;
   avg_outage_locations: number;
+  plug_ins: number;
+  unplugs: number;
+  source: 'live_poll' | 'reconstructed';
+}
+
+export type ChargingTimelineRange = 'day' | 'week';
+
+export interface ChargingOccupancyEvent {
+  id: string;
+  ts_ms: number;
+  ts_iso: string;
+  station_id: string;
+  address: string;
+  city: string;
+  operator_name: string;
+  is_fast_charger: boolean;
+  max_power_kw: number | null;
+  type: 'plug_in' | 'unplug';
+  delta: number;
+  prev_occupied: number;
+  new_occupied: number;
+  total_connectors: number;
+  lon: number;
+  lat: number;
+  source: 'live_poll' | 'ocpi_status';
+}
+
+export interface ChargingTimelineBucket {
+  bucket_start_ms: number;
+  bucket_end_ms: number;
+  label: string;
+  short_label: string;
+  plug_ins: number;
+  unplugs: number;
+  occupancy_pct: number;
+  occupied_connectors: number;
+  total_operational: number;
+}
+
+export interface ChargingTimelinePeak {
+  bucket_start_ms: number;
+  bucket_end_ms: number;
+  label: string;
+  count: number;
+  occupancy_pct: number;
+  occupied_connectors: number;
+}
+
+export interface ChargingTimelinePeaksSummary {
+  peak_plug_in: ChargingTimelinePeak | null;
+  peak_unplug: ChargingTimelinePeak | null;
+  peak_occupancy: ChargingTimelinePeak | null;
+  hourly_profile: Array<{
+    hour: number;
+    label: string;
+    plug_ins: number;
+    unplugs: number;
+  }>;
+}
+
+export interface ChargingTimelineResponse {
+  municipality: 'GM1708';
+  range: ChargingTimelineRange;
+  generated_at: string;
+  window_start_ms: number;
+  window_end_ms: number;
+  total_locations: number;
+  total_connectors: number;
+  total_operational_connectors: number;
+  total_plug_ins: number;
+  total_unplugs: number;
+  live_poll_events: number;
+  ocpi_status_events: number;
+  baseline_occupied: Record<string, number>;
+  events: ChargingOccupancyEvent[];
+  buckets: ChargingTimelineBucket[];
+  peaks: ChargingTimelinePeaksSummary;
 }
 
 export interface ChargingAnalyticsResponse {
@@ -261,4 +345,6 @@ export interface ChargingAnalyticsResponse {
   operators: ChargingOperatorRanking[];
   outages: ChargingStationSummary[];
   hourly_trend: ChargingHourlyTrendPoint[];
+  hourly_trend_7d: ChargingHourlyTrendPoint[];
+  peaks_24h: ChargingTimelinePeaksSummary;
 }

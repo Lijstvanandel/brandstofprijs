@@ -244,7 +244,14 @@ export function useOslAuth(isEmbed: boolean) {
           pendingAction: actionAfterLogin,
         });
 
-        const usePopup = isEmbed;
+        const isInIframe = (() => {
+          try {
+            return window.self !== window.top;
+          } catch {
+            return true;
+          }
+        })();
+        const usePopup = isEmbed || isInIframe;
         const authorizeUrl = await buildOslAuthorizeUrl({
           redirectUri,
           state,
