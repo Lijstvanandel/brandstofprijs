@@ -102,6 +102,7 @@ export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
   const [timeline, setTimeline] = useState<ChargingTimelineResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState<number>(0);
 
   const [cursorMs, setCursorMs] = useState<number>(Date.now());
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -157,10 +158,29 @@ export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
     setIsPlaying(false);
     setPulseEffects([]);
 
-    fetch(`/api/ndw/charging/timeline?range=${range}`, { cache: 'no-store' })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json() as Promise<ChargingTimelineResponse>;
+    fetch(`/api/ndw/charging/timeline?range=${range}`, {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    })
+      .then(async (res) => {
+        const contentType = res.headers.get('content-type') || '';
+        const text = await res.text();
+        if (!res.ok) {
+          let detail = `HTTP ${res.status}`;
+          try {
+            const parsed = JSON.parse(text);
+            if (parsed?.error) detail = parsed.error;
+          } catch {
+            // keep HTTP status
+          }
+          throw new Error(detail);
+        }
+        if (!contentType.includes('application/json') || text.trimStart().startsWith('<')) {
+          throw new Error(
+            'Tijdlijn-API gaf HTML terug in plaats van JSON. Herstart de Node-backend (server.ts) na git pull / build en controleer of Nginx /api doorstuurt naar de Node-server.'
+          );
+        }
+        return JSON.parse(text) as ChargingTimelineResponse;
       })
       .then((data) => {
         if (cancelled) return;
@@ -180,7 +200,7 @@ export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [range]);
+  }, [range, reloadNonce]);
 
   // Base GM1708 station features from liveCharging
   const gm1708BaseFeatures = useMemo(() => {
@@ -528,7 +548,17 @@ export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
             <span>Tijdlijn opbouwen...</span>
           </div>
         ) : error ? (
-          <div className="p-4 text-[12px] text-[#ef4444]">{error}</div>
+          <div className="p-4 flex flex-col gap-3">
+            <div className="text-[12px] text-[#ef4444] leading-relaxed">{error}</div>
+            <button
+              type="button"
+              onClick={() => setReloadNonce((n) => n + 1)}
+              className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-[11px] font-semibold bg-[#0f2419] border border-[#1b3829] text-[#e8f0ec] hover:bg-[#173626] transition-colors"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Opnieuw proberen</span>
+            </button>
+          </div>
         ) : timeline ? (
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
             {/* Section 1: Peaks (clickable jump-to-peak rows) */}

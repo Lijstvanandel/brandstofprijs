@@ -309,6 +309,12 @@ async function startServer() {
     });
   });
 
+  app.use('/api', (req, res) => {
+    res.status(404).json({
+      error: `API-endpoint niet gevonden: ${req.originalUrl}`,
+    });
+  });
+
   if (!isProduction) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
