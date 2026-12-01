@@ -1,0 +1,1147 @@
+sudo journalctl -u verkeersintensiteit -n 30 --no-pager
+From https://github.com/Lijstvanandel/Verkeersintensiteit
+ * branch            main       -> FETCH_HEAD
+Already up to date.
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: '@firebase/ai@3.1.0',
+npm warn EBADENGINE   required: { node: '>=24.12.0' },
+npm warn EBADENGINE   current: { node: 'v22.23.5', npm: '10.9.9' }
+npm warn EBADENGINE }
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: '@firebase/app@0.16.7',
+npm warn EBADENGINE   required: { node: '>=24.12.0' },
+npm warn EBADENGINE   current: { node: 'v22.23.5', npm: '10.9.9' }
+npm warn EBADENGINE }
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: '@firebase/app-check@0.13.2',
+npm warn EBADENGINE   required: { node: '>=24.12.0' },
+npm warn EBADENGINE   current: { node: 'v22.23.5', npm: '10.9.9' }
+npm warn EBADENGINE }
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: '@firebase/app-check-compat@0.4.8',
+npm warn EBADENGINE   required: { node: '>=24.12.0' },
+npm warn EBADENGINE   current: { node: 'v22.23.5', npm: '10.9.9' }
+npm warn EBADENGINE }
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: '@firebase/app-compat@0.5.23',
+npm warn EBADENGINE   required: { node: '>=24.12.0' },
+npm warn EBADENGINE   current: { node: 'v22.23.5', npm: '10.9.9' }
+npm warn EBADENGINE }
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: '@firebase/auth@1.13.11',
+npm warn EBADENGINE   required: { node: '>=24.12.0' },
+npm warn EBADENGINE   current: { node: 'v22.23.5', npm: '10.9.9' }
+npm warn EBADENGINE }
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: '@firebase/auth-compat@0.6.16',
+npm warn EBADENGINE   required: { node: '>=24.12.0' },
+npm warn EBADENGINE   current: { node: 'v22.23.5', npm: '10.9.9' }
+npm warn EBADENGINE }
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: '@firebase/database@1.1.6',
+npm warn EBADENGINE   required: { node: '>=24.12.0' },
+npm warn EBADENGINE   current: { node: 'v22.23.5', npm: '10.9.9' }
+npm warn EBADENGINE }
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: '@firebase/database-compat@2.1.8',
+npm warn EBADENGINE   required: { node: '>=24.12.0' },
+npm warn EBADENGINE   current: { node: 'v22.23.5', npm: '10.9.9' }
+npm warn EBADENGINE }
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: '@firebase/firestore@4.20.0',
+npm warn EBADENGINE   required: { node: '>=24.12.0' },
+npm warn EBADENGINE   current: { node: 'v22.23.5', npm: '10.9.9' }
+npm warn EBADENGINE }
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: '@firebase/firestore-compat@0.4.18',
+npm warn EBADENGINE   required: { node: '>=24.12.0' },
+npm warn EBADENGINE   current: { node: 'v22.23.5', npm: '10.9.9' }
+npm warn EBADENGINE }
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: '@firebase/storage@0.14.6',
+npm warn EBADENGINE   required: { node: '>=24.12.0' },
+npm warn EBADENGINE   current: { node: 'v22.23.5', npm: '10.9.9' }
+npm warn EBADENGINE }
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: '@firebase/storage-compat@0.4.6',
+npm warn EBADENGINE   required: { node: '>=24.12.0' },
+npm warn EBADENGINE   current: { node: 'v22.23.5', npm: '10.9.9' }
+npm warn EBADENGINE }
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@cacheable/utils/dist/index.mjs'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/tsconfig-utils/dist/compilerOptions.d.ts'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/messaging-compat/dist/esm'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/component/dist/esm'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@cacheable/utils/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/protocol-buffers-schema/test/fixtures/search.json'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/minimatch/dist/commonjs'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/protobufjs/src/util/minimal.js'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/leaflet/src/control/Control.Zoom.js'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/motion/dist/cjs/react-client.js'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/autoprefixer/lib/hacks/background-clip.js'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/balanced-match/dist/esm'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@opentelemetry/api/dist/diag/consoleLogger.cjs'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@jridgewell/remapping/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@jridgewell/sourcemap-codec/types/scopes.d.mts.map'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/functions-compat/dist/esm/src'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/app-check-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@firebase/firestore-compat/dist/index.rn.js'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@eslint/plugin-kit/dist/cjs/types.d.cts'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/app-check/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/app/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@opentelemetry/browser-api/dist/instrumentation/index.d.ts'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/protocol-buffers-schema/test'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/iconv-lite/encodings'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/motion/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/autoprefixer/lib'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@maplibre/mlt/dist/encoding/constGeometryVectorEncoder.js'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/storage-compat/dist/esm'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@firebase/component/README.md'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@eslint/plugin-kit/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@eslint-community/regexpp/index.mjs.map'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/browser-api/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/rule-tester/dist/utils/config-validator.js'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/utils/dist/ts-eslint/Config.js'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/brace-expansion/dist/commonjs'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@maplibre/vt-pbf/dist/lib/types.d.ts'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/messaging-compat/dist/test'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/functions-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/component/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/firestore-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/protocol-buffers-schema/test'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/motion/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/autoprefixer/lib'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@opentelemetry/instrumentation/dist/platform/node/instrumentation.cjs'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@eslint/plugin-kit/package.json'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/analytics-compat/dist/esm'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@eslint-community/regexpp/README.md'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/browser-api/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/typescript-estree/dist/native'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@eslint-community/eslint-utils/node_modules/eslint-visitor-keys/dist/index.d.ts'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/rule-tester/dist/types'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/lucide-react/dist/esm'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@supabase/realtime-js/dist/module/lib/normalizeChannelError.js'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@supabase/functions-js/dist/main/version.js'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/acorn/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@supabase/auth-js/dist/main'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@types/node/dgram.d.ts'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/functions-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/component/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@firebase/firestore-compat/package.json'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@eslint/plugin-kit/README.md'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@eslint/config-array/dist/cjs/std__path/windows.cjs'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@eslint-community/regexpp/index.mjs'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/protocol-buffers-schema/README.md'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/motion/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/autoprefixer/lib'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@supabase/realtime-js/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/instrumentation/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/firestore-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/typescript-estree/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/rule-tester/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@eslint-community/eslint-utils/node_modules/eslint-visitor-keys/dist/visitor-keys.d.ts'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/protocol-buffers-schema/test'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/acorn/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@supabase/supabase-js/package.json'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@types/node/diagnostics_channel.d.ts'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@maplibre/mlt/dist/vector/geometry'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/functions-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/component/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@eslint/plugin-kit/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@eslint-community/regexpp/index.d.ts'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/motion/mini'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/autoprefixer/lib'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@supabase/realtime-js/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/sdk-trace/dist/platform/browser'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/instrumentation/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/performance-compat/dist/esm'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/logger/dist/esm'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/firestore-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@eslint/config-array/dist/cjs'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/typescript-estree/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/rule-tester/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/protocol-buffers-schema/test'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/motion-utils/dist/es/global-config.mjs.map'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@types/react/ts5.0'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@supabase/supabase-js/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@types/node/dns.d.ts'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/otlp-exporter-base/dist/platform/browser/transport'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@maplibre/mlt/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@opentelemetry/api-logs/build/esnext/index.js'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/functions-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/component/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/installations-compat/dist/esm/src'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@eslint/plugin-kit/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/motion-utils/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/motion/package.json'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/autoprefixer/lib'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@supabase/realtime-js/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/instrumentation/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/firestore-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@eslint/config-array/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/typescript-estree/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/rule-tester/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/browser-instrumentation/node_modules/web-vitals/dist/modules/lib'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/protocol-buffers-schema/test'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@types/react/ts5.0'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@supabase/supabase-js/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@types/node/domain.d.ts'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@maplibre/mlt/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/functions-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/component/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@eslint/plugin-kit/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/motion-utils/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/motion/react-client'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/autoprefixer/lib'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@supabase/realtime-js/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@types/node/events.d.ts'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/instrumentation/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@maplibre/maplibre-gl-style-spec/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/firestore-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@eslint/config-array/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/typescript-estree/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/rule-tester/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/browser-instrumentation/node_modules/web-vitals/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/protocol-buffers-schema/test'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@supabase/supabase-js/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/resources/dist/detectors/platform/node/machine-id'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@maplibre/mlt/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/functions-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/component/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/motion-utils/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/motion/react-m'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/autoprefixer/lib'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@supabase/realtime-js/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@types/node/fs.d.ts'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/instrumentation/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/firestore-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@eslint/config-array/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/typescript-estree/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/rule-tester/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/browser-instrumentation/node_modules/web-vitals/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/protocol-buffers-schema/test'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@supabase/supabase-js/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@maplibre/mlt/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/functions-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/component/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/motion-utils/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/motion/react'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/autoprefixer/lib'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@supabase/realtime-js/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@types/node/globals.d.ts'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/resources/dist/detectors'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/instrumentation/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@firebase/firestore-compat/README.md'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@eslint/config-array/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/typescript-estree/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/rule-tester/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/browser-instrumentation/node_modules/web-vitals/dist'
+npm warn cleanup Failed to remove some directories [
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/express/node_modules/debug',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/express/node_modules/debug'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/express/node_modules/debug'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/eslint-scope',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/eslint-scope/lib'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/eslint-scope/lib'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/fraction.js',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/fraction.js/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/fraction.js/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/lightningcss',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/lightningcss/node'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/lightningcss/node'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/node-domexception',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/node-domexception/.history'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/node-domexception/.history'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/qs',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/qs/.github'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/qs/.github'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/react',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/react/cjs'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/react/cjs'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/robust-predicates',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/robust-predicates/esm'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/robust-predicates/esm'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/gl-matrix',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/gl-matrix/esm'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/gl-matrix/esm'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/rolldown',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/rolldown/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/rolldown/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/semver',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/semver/ranges'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/semver/ranges'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@jridgewell/sourcemap-codec',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@jridgewell/sourcemap-codec/types'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@jridgewell/sourcemap-codec/types'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@humanfs/core',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@humanfs/core/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@humanfs/core/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@jridgewell/gen-mapping',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@jridgewell/gen-mapping/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@jridgewell/gen-mapping/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/project-service',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/project-service/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/project-service/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@jridgewell/trace-mapping',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@jridgewell/trace-mapping'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@jridgewell/trace-mapping'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@maplibre/geojson-vt',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@maplibre/geojson-vt'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@maplibre/geojson-vt'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/tsconfig-utils',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/tsconfig-utils'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/tsconfig-utils'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@maplibre',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@maplibre/geojson-vt'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@maplibre/geojson-vt'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/ajv',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/ajv/lib/dotjs'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/ajv/lib/dotjs'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/balanced-match',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/balanced-match/dist/commonjs'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/balanced-match/dist/commonjs'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/eslint',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/eslint/lib/rules'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/eslint/lib/rules'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/hashery',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/hashery/dist/node'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/hashery/dist/node'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/minimatch',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/minimatch/dist/esm'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/minimatch/dist/esm'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@humanfs',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@humanfs/core/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@humanfs/core/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@jridgewell',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@jridgewell/gen-mapping/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@jridgewell/gen-mapping/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/zustand',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/zustand/esm/middleware'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/zustand/esm/middleware'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@cacheable',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@cacheable/memory/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@cacheable/memory/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/analytics-compat',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/analytics-compat/dist/esm'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/analytics-compat/dist/esm'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/logger',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/logger/dist/esm'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/logger/dist/esm'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/installations-compat',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/installations-compat/dist/esm'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/installations-compat/dist/esm'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/remote-config-compat',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/remote-config-compat/dist/esm'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/remote-config-compat/dist/esm'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/performance-compat',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/performance-compat/dist/esm'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/performance-compat/dist/esm'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@supabase/phoenix',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@supabase/phoenix/priv/static'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@supabase/phoenix/priv/static'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/tsconfig-utils'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/tsconfig-utils'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/body-parser',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/body-parser/node_modules/debug'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/body-parser/node_modules/debug'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/express',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/express/node_modules/debug'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/express/node_modules/debug'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/app-compat/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/app-compat/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/bidi-js',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/bidi-js/src'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/bidi-js/src'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/caniuse-lite',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/caniuse-lite/data'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/caniuse-lite/data'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/enhanced-resolve',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/enhanced-resolve/lib'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/enhanced-resolve/lib'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/framer-motion',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/framer-motion/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/framer-motion/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/protobufjs',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/protobufjs/src'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/protobufjs/src'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/app-compat',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/app-compat/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/app-compat/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/crashlytics',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/crashlytics/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/crashlytics/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@eslint/object-schema',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@eslint/object-schema/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@eslint/object-schema/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/installations',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/installations/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/installations/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@opentelemetry/core',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@opentelemetry/core/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@opentelemetry/core/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@opentelemetry/web-common',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@opentelemetry/web-common/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@opentelemetry/web-common/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@maplibre/vt-pbf',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@maplibre/vt-pbf/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@maplibre/vt-pbf/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@typescript-eslint/scope-manager',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@typescript-eslint/scope-manager/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@typescript-eslint/scope-manager/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@opentelemetry/browser-instrumentation',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@opentelemetry/browser-instrumentation/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@opentelemetry/browser-instrumentation/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/typescript-estree',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/typescript-estree/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/typescript-estree/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/brace-expansion',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/brace-expansion'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/brace-expansion'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/firebase',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/firebase'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/firebase'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@eslint',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@eslint/object-schema/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@eslint/object-schema/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@opentelemetry',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@opentelemetry/browser-instrumentation/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@opentelemetry/browser-instrumentation/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@typescript-eslint',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@typescript-eslint/scope-manager/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@typescript-eslint/scope-manager/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/app-check-compat',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/app-check-compat'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/app-check-compat'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/app-check',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/app-check'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/app-check'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/app',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/app'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/app'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/messaging-compat',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/messaging-compat'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/messaging-compat'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/storage-compat',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/storage-compat'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/storage-compat'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/google-auth-library',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/google-auth-library/build/src/auth'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/google-auth-library/build/src/auth'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@opentelemetry/otlp-transformer',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@opentelemetry/otlp-transformer/dist/platform/browser'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@opentelemetry/otlp-transformer/dist/platform/browser'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@supabase/auth-js',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@supabase/auth-js/dist/module/lib'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@supabase/auth-js/dist/module/lib'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/finalhandler',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/finalhandler/node_modules/debug/src'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/finalhandler/node_modules/debug/src'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/send',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/send/node_modules/debug/src'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/send/node_modules/debug/src'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/gaxios',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/gaxios/build/esm'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/gaxios/build/esm'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@grpc',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@grpc/proto-loader/build'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@grpc/proto-loader/build'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@supabase',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@supabase/phoenix/priv'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@supabase/phoenix/priv'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/webchannel-wrapper',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/webchannel-wrapper/dist/webchannel-blob'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/webchannel-wrapper/dist/webchannel-blob'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@eslint-community/eslint-utils',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@eslint-community/eslint-utils/node_modules/eslint-visitor-keys'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@eslint-community/eslint-utils/node_modules/eslint-visitor-keys'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/leaflet',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/leaflet/src'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/leaflet/src'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@eslint-community',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@eslint-community/eslint-utils/node_modules/eslint-visitor-keys'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@eslint-community/eslint-utils/node_modules/eslint-visitor-keys'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@opentelemetry/instrumentation-xml-http-request',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@opentelemetry/instrumentation-xml-http-request/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@opentelemetry/instrumentation-xml-http-request/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@opentelemetry/api',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@opentelemetry/api/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@opentelemetry/api/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/utils',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/utils/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/utils/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/flatted',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/flatted'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/flatted'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/lucide-react',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/lucide-react'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/lucide-react'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/qified',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/qified/node_modules/hookified/dist/browser'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/qified/node_modules/hookified/dist/browser'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@opentelemetry/sdk-logs',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@opentelemetry/sdk-logs/dist/platform/node'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@opentelemetry/sdk-logs/dist/platform/node'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@opentelemetry/sdk-trace',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@opentelemetry/sdk-trace/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@opentelemetry/sdk-trace/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@opentelemetry/otlp-exporter-base',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@opentelemetry/otlp-exporter-base/dist'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@opentelemetry/otlp-exporter-base/dist'
+npm warn cleanup     }
+npm warn cleanup   ],
+npm warn cleanup   [
+npm warn cleanup     '/var/www/verkeersintensiteit/node_modules/@grpc/grpc-js',
+npm warn cleanup     [Error: ENOTEMPTY: directory not empty, rmdir '/var/www/verkeersintensiteit/node_modules/@grpc/grpc-js/build/src/generated'] {
+npm warn cleanup       errno: -39,
+npm warn cleanup       code: 'ENOTEMPTY',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '/var/www/verkeersintensiteit/node_modules/@grpc/grpc-js/build/src/generated'
+npm warn cleanup     }
+npm warn cleanup   ]
+npm warn cleanup ]
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/protocol-buffers-schema/example.proto'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@supabase/supabase-js/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@maplibre/mlt/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/functions-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/component/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/firestore-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/protocol-buffers-schema/test'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/motion-utils/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/motion/LICENSE.md'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/autoprefixer/lib'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@supabase/realtime-js/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@types/node/globals.typedarray.d.ts'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/resources/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/instrumentation/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@eslint/config-array/package.json'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/typescript-estree/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/rule-tester/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/browser-instrumentation/node_modules/web-vitals/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/motion/README.md'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@supabase/supabase-js/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@types/node/http.d.ts'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@maplibre/mlt/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/functions-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/component/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/firestore-compat/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, open '/var/www/verkeersintensiteit/node_modules/@eslint/config-array/README.md'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/protocol-buffers-schema/test'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/motion-utils/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/motion/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/autoprefixer/lib'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@supabase/realtime-js/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/resources/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/instrumentation/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/typescript-estree/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@firebase/eslint-plugin-security-rules/node_modules/@typescript-eslint/rule-tester/dist'
+npm warn tar TAR_ENTRY_ERROR ENOENT: no such file or directory, lstat '/var/www/verkeersintensiteit/node_modules/@opentelemetry/browser-instrumentation/node_modules/web-vitals/dist'
+npm error code EACCES
+npm error syscall mkdir
+npm error path /var/www/.npm
+npm error errno -13
+npm error
+npm error Your cache folder contains root-owned files, due to a bug in
+npm error previous versions of npm which has since been addressed.
+npm error
+npm error To permanently fix this problem, please run:
+npm error   sudo chown -R 33:33 "/var/www/.npm"
+npm notice
+npm notice New major version of npm available! 10.9.9 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+npm error Log files were not written due to an error writing to the directory: /var/www/.npm/_logs
+npm error You can rerun the command with `--loglevel=verbose` to see the logs in your terminal
+
+> react-example@0.0.0 build
+> vite build
+
+sh: 1: vite: not found
+Dec 01 15:13:48 vps-77d665f6 systemd[1]: Started verkeersintensiteit.service - Verkeersintensiteit Steenwijkerland (NDW DATEX II v3).
+Dec 01 15:13:49 vps-77d665f6 npm[512055]: > react-example@0.0.0 start
+Dec 01 15:13:49 vps-77d665f6 npm[512055]: > tsx server.ts
+Dec 01 15:13:53 vps-77d665f6 npm[512089]: Verkeersintensiteit Steenwijkerland (NDW DATEX II v3) gestart op http://0.0.0.0:3160
+Dec 01 15:18:14 vps-77d665f6 systemd[1]: Stopping verkeersintensiteit.service - Verkeersintensiteit Steenwijkerland (NDW DATEX II v3)...
+Dec 01 15:18:14 vps-77d665f6 npm[512089]: Ontvangen SIGTERM, NDW worker wordt gestopt...
+Dec 01 15:18:14 vps-77d665f6 systemd[1]: verkeersintensiteit.service: Deactivated successfully.
+Dec 01 15:18:14 vps-77d665f6 systemd[1]: Stopped verkeersintensiteit.service - Verkeersintensiteit Steenwijkerland (NDW DATEX II v3).
+Dec 01 15:18:14 vps-77d665f6 systemd[1]: verkeersintensiteit.service: Consumed 45.628s CPU time over 4min 25.647s wall clock time, 1G memory peak.
+Dec 01 15:18:14 vps-77d665f6 systemd[1]: Started verkeersintensiteit.service - Verkeersintensiteit Steenwijkerland (NDW DATEX II v3).
+ubuntu@vps-77d665f6:/var/www/verkeersintensiteit$
+ubuntu@vps-77d665f6:/var/www/verkeersintensiteit$ sudo systemctl status verkeersintensiteit --no-pager
+sudo journalctl -u verkeersintensiteit -n 30 --no-pager
+curl -i http://127.0.0.1:3160/api/health
+sudo tail -n 20 /var/log/nginx/error.log
+● verkeersintensiteit.service - Verkeersintensiteit Steenwijkerland (NDW DATEX II v3)
+     Loaded: loaded (/etc/systemd/system/verkeersintensiteit.service; enabled; preset: enabled)
+     Active: activating (auto-restart) (Result: exit-code) since Tue 2026-12-01 15:43:20 UTC; 1s ago
+ Invocation: 43d4e27a9c624630aa2f8cf7fffa9d55
+    Process: 517096 ExecStart=/usr/bin/npm run start (code=exited, status=127)
+   Main PID: 517096 (code=exited, status=127)
+   Mem peak: 31.1M
+        CPU: 578ms
+Dec 01 15:42:58 vps-77d665f6 systemd[1]: verkeersintensiteit.service: Main process exited, code=exited, status=127/n/a
+Dec 01 15:42:58 vps-77d665f6 systemd[1]: verkeersintensiteit.service: Failed with result 'exit-code'.
+Dec 01 15:43:03 vps-77d665f6 systemd[1]: verkeersintensiteit.service: Scheduled restart job, restart counter is at 270.
+Dec 01 15:43:03 vps-77d665f6 systemd[1]: Started verkeersintensiteit.service - Verkeersintensiteit Steenwijkerland (NDW DATEX II v3).
+Dec 01 15:43:03 vps-77d665f6 npm[517050]: > react-example@0.0.0 start
+Dec 01 15:43:03 vps-77d665f6 npm[517050]: > tsx server.ts
+Dec 01 15:43:03 vps-77d665f6 npm[517062]: sh: 1: tsx: not found
+Dec 01 15:43:03 vps-77d665f6 systemd[1]: verkeersintensiteit.service: Main process exited, code=exited, status=127/n/a
+Dec 01 15:43:03 vps-77d665f6 systemd[1]: verkeersintensiteit.service: Failed with result 'exit-code'.
+Dec 01 15:43:08 vps-77d665f6 systemd[1]: verkeersintensiteit.service: Scheduled restart job, restart counter is at 271.
+Dec 01 15:43:08 vps-77d665f6 systemd[1]: Started verkeersintensiteit.service - Verkeersintensiteit Steenwijkerland (NDW DATEX II v3).
+Dec 01 15:43:09 vps-77d665f6 npm[517067]: > react-example@0.0.0 start
+Dec 01 15:43:09 vps-77d665f6 npm[517067]: > tsx server.ts
+Dec 01 15:43:09 vps-77d665f6 npm[517079]: sh: 1: tsx: not found
+Dec 01 15:43:09 vps-77d665f6 systemd[1]: verkeersintensiteit.service: Main process exited, code=exited, status=127/n/a
+Dec 01 15:43:09 vps-77d665f6 systemd[1]: verkeersintensiteit.service: Failed with result 'exit-code'.
+Dec 01 15:43:14 vps-77d665f6 systemd[1]: verkeersintensiteit.service: Scheduled restart job, restart counter is at 272.
+Dec 01 15:43:14 vps-77d665f6 systemd[1]: Started verkeersintensiteit.service - Verkeersintensiteit Steenwijkerland (NDW DATEX II v3).
+Dec 01 15:43:14 vps-77d665f6 npm[517082]: > react-example@0.0.0 start
+Dec 01 15:43:14 vps-77d665f6 npm[517082]: > tsx server.ts
+Dec 01 15:43:14 vps-77d665f6 npm[517094]: sh: 1: tsx: not found
+Dec 01 15:43:14 vps-77d665f6 systemd[1]: verkeersintensiteit.service: Main process exited, code=exited, status=127/n/a
+Dec 01 15:43:14 vps-77d665f6 systemd[1]: verkeersintensiteit.service: Failed with result 'exit-code'.
+Dec 01 15:43:19 vps-77d665f6 systemd[1]: verkeersintensiteit.service: Scheduled restart job, restart counter is at 273.
+Dec 01 15:43:19 vps-77d665f6 systemd[1]: Started verkeersintensiteit.service - Verkeersintensiteit Steenwijkerland (NDW DATEX II v3).
+Dec 01 15:43:20 vps-77d665f6 npm[517096]: > react-example@0.0.0 start
+Dec 01 15:43:20 vps-77d665f6 npm[517096]: > tsx server.ts
+Dec 01 15:43:20 vps-77d665f6 npm[517108]: sh: 1: tsx: not found
+Dec 01 15:43:20 vps-77d665f6 systemd[1]: verkeersintensiteit.service: Main process exited, code=exited, status=127/n/a
+Dec 01 15:43:20 vps-77d665f6 systemd[1]: verkeersintensiteit.service: Failed with result 'exit-code'.
+curl: (7) Failed to connect to 127.0.0.1 port 3160 after 0 ms: Could not connect to server
+2026/12/01 15:26:57 [error] 512647#512647: *121507 connect() failed (111: Connection refused) while connecting to upstream, client: 104.22.195.14, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET / HTTP/1.1", upstream: "http://127.0.0.1:3160/", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl"
+2026/12/01 15:27:27 [error] 512647#512647: *121511 connect() failed (111: Connection refused) while connecting to upstream, client: 104.23.113.25, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET / HTTP/1.1", upstream: "http://127.0.0.1:3160/", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl"
+2026/12/01 15:28:13 [error] 512647#512647: *121516 connect() failed (111: Connection refused) while connecting to upstream, client: 104.23.248.32, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET / HTTP/1.1", upstream: "http://127.0.0.1:3160/", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl"
+2026/12/01 15:28:14 [error] 512647#512647: *121518 connect() failed (111: Connection refused) while connecting to upstream, client: 172.68.71.107, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET / HTTP/1.1", upstream: "http://127.0.0.1:3160/", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl"
+2026/12/01 15:30:51 [error] 512647#512647: *121526 connect() failed (111: Connection refused) while connecting to upstream, client: 172.71.167.63, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET / HTTP/1.1", upstream: "http://127.0.0.1:3160/", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl"
+2026/12/01 15:30:52 [error] 512650#512650: *121528 connect() failed (111: Connection refused) while connecting to upstream, client: 104.23.243.66, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET / HTTP/1.1", upstream: "http://127.0.0.1:3160/", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl"
+2026/12/01 15:31:52 [error] 512650#512650: *121532 connect() failed (111: Connection refused) while connecting to upstream, client: 104.23.243.96, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET /assets/index-DFeDSOVY.css HTTP/1.1", upstream: "http://127.0.0.1:3160/assets/index-DFeDSOVY.css", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl"
+2026/12/01 15:31:52 [error] 512650#512650: *121534 connect() failed (111: Connection refused) while connecting to upstream, client: 172.71.28.190, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET /logo-osl.webp HTTP/1.1", upstream: "http://127.0.0.1:3160/logo-osl.webp", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl"
+2026/12/01 15:31:53 [error] 512650#512650: *121536 connect() failed (111: Connection refused) while connecting to upstream, client: 162.159.114.73, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET /assets/index-CExbptjw.js HTTP/1.1", upstream: "http://127.0.0.1:3160/assets/index-CExbptjw.js", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl"
+2026/12/01 15:35:41 [error] 512650#512650: *121761 connect() failed (111: Connection refused) while connecting to upstream, client: 162.158.28.218, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET / HTTP/1.1", upstream: "http://127.0.0.1:3160/", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl"
+2026/12/01 15:35:43 [error] 512648#512648: *121763 connect() failed (111: Connection refused) while connecting to upstream, client: 172.71.103.208, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET / HTTP/1.1", upstream: "http://127.0.0.1:3160/", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl"
+2026/12/01 15:38:16 [error] 512648#512648: *121778 connect() failed (111: Connection refused) while connecting to upstream, client: 104.23.175.234, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "HEAD / HTTP/1.1", upstream: "http://127.0.0.1:3160/", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl"
+2026/12/01 15:38:19 [error] 512648#512648: *121778 connect() failed (111: Connection refused) while connecting to upstream, client: 104.23.175.234, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "HEAD / HTTP/1.1", upstream: "http://127.0.0.1:3160/", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl", referrer: "http://verkeersintensiteit.onafhankelijksteenwijkerland.nl/"
+2026/12/01 15:38:42 [error] 512648#512648: *121782 connect() failed (111: Connection refused) while connecting to upstream, client: 104.23.172.126, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET / HTTP/1.1", upstream: "http://127.0.0.1:3160/", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl"
+2026/12/01 15:38:43 [error] 512651#512651: *121784 connect() failed (111: Connection refused) while connecting to upstream, client: 172.71.98.90, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET /favicon.ico HTTP/1.1", upstream: "http://127.0.0.1:3160/favicon.ico", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl", referrer: "https://verkeersintensiteit.onafhankelijksteenwijkerland.nl/"
+2026/12/01 15:40:54 [error] 512651#512651: *121793 connect() failed (111: Connection refused) while connecting to upstream, client: 162.158.175.88, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET / HTTP/1.1", upstream: "http://127.0.0.1:3160/", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl"
+2026/12/01 15:43:11 [error] 512651#512651: *121813 connect() failed (111: Connection refused) while connecting to upstream, client: 104.22.14.170, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET / HTTP/1.1", upstream: "http://127.0.0.1:3160/", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl"
+2026/12/01 15:43:11 [error] 512651#512651: *121814 connect() failed (111: Connection refused) while connecting to upstream, client: 104.23.187.116, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET / HTTP/1.1", upstream: "http://127.0.0.1:3160/", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl"
+2026/12/01 15:43:11 [error] 512651#512651: *121817 connect() failed (111: Connection refused) while connecting to upstream, client: 104.22.14.198, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET /favicon.ico HTTP/1.1", upstream: "http://127.0.0.1:3160/favicon.ico", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl", referrer: "https://verkeersintensiteit.onafhankelijksteenwijkerland.nl/"
+2026/12/01 15:43:11 [error] 512651#512651: *121818 connect() failed (111: Connection refused) while connecting to upstream, client: 104.22.14.198, server: verkeersintensiteit.onafhankelijksteenwijkerland.nl, request: "GET /favicon.ico HTTP/1.1", upstream: "http://127.0.0.1:3160/favicon.ico", host: "verkeersintensiteit.onafhankelijksteenwijkerland.nl", referrer: "https://verkeersintensiteit.onafhankelijksteenwijkerland.nl/"
+ubuntu@vps-77d665f6:/var/www/verkeersintensiteit$
+ubuntu@vps-77d665f6:/var/www/verkeersintensiteit$
