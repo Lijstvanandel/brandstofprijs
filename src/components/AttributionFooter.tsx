@@ -41,7 +41,16 @@ export const AttributionFooter: React.FC<AttributionFooterProps> = ({
           >
             PDOK / CBS (GM1708)
           </a>{' '}
-          · Kaart via Leaflet &amp; ©{' '}
+          · Kaart ©{' '}
+          <a
+            href="https://openfreemap.org/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[var(--status-blue)] hover:underline"
+          >
+            OpenFreeMap
+          </a>{' '}
+          &amp;{' '}
           <a
             href="https://www.openstreetmap.org/copyright"
             target="_blank"
