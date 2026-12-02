@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Building2,
   Clock,
+  Database,
   Download,
   Euro,
   Filter,
@@ -20,8 +21,14 @@ import {
 } from 'lucide-react';
 import {
   ChargingAnalyticsResponse,
+  ChargingExportFilters,
   ChargingOperatorRanking,
+  ChargingPowerFilter,
   ChargingStationSummary,
+  ExportDatasetType,
+  ExportEventTypeFilter,
+  ExportPeriodType,
+  ExportSourceFilter,
 } from '../types/ndw';
 import { ExportFormat, OslUserProfile, buildOslLogoutUiUrl } from '../lib/oslAuth';
 import { OccupancyStockChart } from './OccupancyStockChart';
@@ -34,8 +41,8 @@ interface ChargingAnalyticsViewProps {
   onTabChange: (tab: AnalyticsTab) => void;
   onFocusStation: (station: ChargingStationSummary) => void;
   onFilterOperatorOnMap: (operatorName: string) => void;
-  onOpenTimeline: (range: 'day' | 'week') => void;
-  onExport: (format: ExportFormat) => void;
+  onOpenTimeline: (range: 'day' | 'week', weekKey?: string | null) => void;
+  onExport: (format: ExportFormat, filters?: ChargingExportFilters) => void;
   isExporting: boolean;
   oslAuthenticated: boolean;
   oslUser: OslUserProfile | null;
@@ -189,6 +196,17 @@ export const ChargingAnalyticsView: React.FC<ChargingAnalyticsViewProps> = ({
   >('popularity');
   const [priceSearch, setPriceSearch] = useState('');
 
+  // Export & Logging filter state (defaults to complete accumulated logging!)
+  const [exportDataset, setExportDataset] = useState<ExportDatasetType>('complete');
+  const [exportPeriod, setExportPeriod] = useState<ExportPeriodType>('all');
+  const [exportWeek, setExportWeek] = useState<string>('');
+  const [exportFrom, setExportFrom] = useState<string>('');
+  const [exportTo, setExportTo] = useState<string>('');
+  const [exportEventType, setExportEventType] = useState<ExportEventTypeFilter>('all');
+  const [exportPower, setExportPower] = useState<ChargingPowerFilter>('all');
+  const [exportOperator, setExportOperator] = useState<string>('');
+  const [exportSource, setExportSource] = useState<ExportSourceFilter>('all');
+
   const sortedOperators = useMemo<ChargingOperatorRanking[]>(() => {
     if (!analytics?.operators) return [];
     const list = [...analytics.operators];
@@ -227,9 +245,29 @@ export const ChargingAnalyticsView: React.FC<ChargingAnalyticsViewProps> = ({
     );
   }
 
-  const { totals, occupancy_duration, tariffs, rankings, outages, hourly_trend, hourly_trend_7d, peaks_24h } =
+  const { totals, occupancy_duration, tariffs, rankings, outages, hourly_trend, hourly_trend_7d, peaks_24h, archive } =
     analytics;
   const operationalConnectors = Math.max(0, totals.total_connectors - totals.out_of_order_connectors);
+
+  const archiveWeeks = archive?.weeks || [];
+  const effectiveWeek = exportWeek || archiveWeeks[0]?.week_key || '';
+
+  const buildActiveExportFilters = (format: ExportFormat): ChargingExportFilters => {
+    const resolvedDataset: ExportDatasetType =
+      exportDataset === 'complete' && format === 'csv' ? 'logs' : exportDataset;
+    return {
+      dataset: resolvedDataset,
+      period: exportPeriod,
+      week: exportPeriod === 'week' ? effectiveWeek || null : null,
+      day: null,
+      from: exportPeriod === 'range' ? exportFrom || null : null,
+      to: exportPeriod === 'range' ? exportTo || null : null,
+      eventType: exportEventType,
+      power: exportPower,
+      operator: exportOperator || null,
+      source: exportSource,
+    };
+  };
 
   return (
     <div className="flex-1 overflow-y-auto bg-[#060e0a] px-4 lg:px-6 py-5">
@@ -252,7 +290,7 @@ export const ChargingAnalyticsView: React.FC<ChargingAnalyticsViewProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => onExport('csv')}
+              onClick={() => onExport('csv', buildActiveExportFilters('csv'))}
               disabled={isExporting}
               className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-[#1b3829] bg-[#0b1a13] hover:border-[#437257] text-[#f5f6f4] text-[11.5px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
             >
@@ -265,7 +303,7 @@ export const ChargingAnalyticsView: React.FC<ChargingAnalyticsViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onExport('json')}
+              onClick={() => onExport('json', buildActiveExportFilters('json'))}
               disabled={isExporting}
               className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-[#1b3829] bg-[#0b1a13] hover:border-[#437257] text-[#f5f6f4] text-[11.5px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
             >
@@ -349,6 +387,195 @@ export const ChargingAnalyticsView: React.FC<ChargingAnalyticsViewProps> = ({
                 <span>{oslAuthenticating ? 'OSL login open...' : 'Inloggen met OSL'}</span>
               </button>
             )}
+          </div>
+        </div>
+
+        {/* Opbouwende Logging-archief & Export-filtering */}
+        <div className="bg-[#0b1a13] border border-[#1b3829] rounded-[4px] p-3.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1b3829] pb-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <Database className="w-4 h-4 text-[#f59e0b] shrink-0" />
+              <div className="min-w-0">
+                <div className="text-[12px] font-extrabold text-[#f5f6f4] tracking-tight">
+                  Opbouwende logging &amp; export-filter
+                </div>
+                {archive && (
+                  <div className="text-[11px] text-[#9bb0a4] font-mono">
+                    Sinds {formatShortDate(archive.tracking_since)} ·{' '}
+                    <span className="text-[#f5f6f4] font-semibold">
+                      {archive.total_events_logged.toLocaleString('nl-NL')}
+                    </span>{' '}
+                    events (+{archive.total_plug_ins_logged.toLocaleString('nl-NL')} / -
+                    {archive.total_unplugs_logged.toLocaleString('nl-NL')}) ·{' '}
+                    <span className="text-[#f5f6f4] font-semibold">
+                      {archive.total_hourly_buckets.toLocaleString('nl-NL')}
+                    </span>{' '}
+                    uurmetingen ·{' '}
+                    <span className="text-[#f59e0b] font-semibold">
+                      {archive.weeks_count} {archive.weeks_count === 1 ? 'week' : 'weken'}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {archiveWeeks.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onOpenTimeline('week', effectiveWeek || null)}
+                className="text-[11px] font-bold text-[#f59e0b] hover:underline cursor-pointer whitespace-nowrap"
+              >
+                Open weekarchief in Tijdlijn →
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-[11px]">
+            {/* 1. Dataset */}
+            <label className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#9bb0a4]">
+                Dataset
+              </span>
+              <select
+                value={exportDataset}
+                onChange={(e) => setExportDataset(e.target.value as ExportDatasetType)}
+                className="h-8 px-2 rounded-[4px] border border-[#1b3829] bg-[#060e0a] text-[#f5f6f4] focus:outline-none focus:border-[#437257] cursor-pointer"
+              >
+                <option value="complete">Complete logging (events)</option>
+                <option value="hourly">Uurlijkse bezettingslog</option>
+                <option value="stations">Laadpalen snapshot</option>
+              </select>
+            </label>
+
+            {/* 2. Periode */}
+            <label className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#9bb0a4]">
+                Periode
+              </span>
+              <select
+                value={exportPeriod}
+                onChange={(e) => setExportPeriod(e.target.value as ExportPeriodType)}
+                className="h-8 px-2 rounded-[4px] border border-[#1b3829] bg-[#060e0a] text-[#f5f6f4] focus:outline-none focus:border-[#437257] cursor-pointer"
+              >
+                <option value="all">Alle opgenomen logging</option>
+                <option value="week">Specifieke week</option>
+                <option value="7d">Afgelopen 7 dagen</option>
+                <option value="24h">Afgelopen 24 uur</option>
+                <option value="range">Eigen datumbereik</option>
+              </select>
+            </label>
+
+            {/* 2b. Specifieke week of Datumbereik */}
+            {exportPeriod === 'week' ? (
+              <label className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#9bb0a4]">
+                  Week
+                </span>
+                <select
+                  value={effectiveWeek}
+                  onChange={(e) => setExportWeek(e.target.value)}
+                  className="h-8 px-2 rounded-[4px] border border-[#1b3829] bg-[#060e0a] text-[#f5f6f4] focus:outline-none focus:border-[#437257] cursor-pointer"
+                >
+                  {archiveWeeks.map((w) => (
+                    <option key={w.week_key} value={w.week_key}>
+                      {w.short_label} ({w.events_count} ev.)
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : exportPeriod === 'range' ? (
+              <div className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#9bb0a4]">
+                  Van / Tot
+                </span>
+                <div className="grid grid-cols-2 gap-1">
+                  <input
+                    type="date"
+                    value={exportFrom}
+                    onChange={(e) => setExportFrom(e.target.value)}
+                    aria-label="Van datum"
+                    className="h-8 px-1.5 rounded-[4px] border border-[#1b3829] bg-[#060e0a] text-[#f5f6f4] text-[10.5px] focus:outline-none focus:border-[#437257]"
+                  />
+                  <input
+                    type="date"
+                    value={exportTo}
+                    onChange={(e) => setExportTo(e.target.value)}
+                    aria-label="Tot datum"
+                    className="h-8 px-1.5 rounded-[4px] border border-[#1b3829] bg-[#060e0a] text-[#f5f6f4] text-[10.5px] focus:outline-none focus:border-[#437257]"
+                  />
+                </div>
+              </div>
+            ) : (
+              <label className="flex flex-col gap-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#9bb0a4]">
+                  Actie
+                </span>
+                <select
+                  value={exportEventType}
+                  onChange={(e) => setExportEventType(e.target.value as ExportEventTypeFilter)}
+                  disabled={exportDataset === 'stations' || exportDataset === 'hourly'}
+                  className="h-8 px-2 rounded-[4px] border border-[#1b3829] bg-[#060e0a] text-[#f5f6f4] focus:outline-none focus:border-[#437257] cursor-pointer disabled:opacity-40"
+                >
+                  <option value="all">Alle acties (+/-)</option>
+                  <option value="plug_in">Alleen aansluiten (+)</option>
+                  <option value="unplug">Alleen loskoppelen (-)</option>
+                </select>
+              </label>
+            )}
+
+            {/* 4. Vermogen */}
+            <label className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#9bb0a4]">
+                Laadtype
+              </span>
+              <select
+                value={exportPower}
+                onChange={(e) => setExportPower(e.target.value as ChargingPowerFilter)}
+                disabled={exportDataset === 'hourly'}
+                className="h-8 px-2 rounded-[4px] border border-[#1b3829] bg-[#060e0a] text-[#f5f6f4] focus:outline-none focus:border-[#437257] cursor-pointer disabled:opacity-40"
+              >
+                <option value="all">Alle laadpalen</option>
+                <option value="regular">Regulier (AC)</option>
+                <option value="fast">Snelladers (DC)</option>
+              </select>
+            </label>
+
+            {/* 5. Aanbieder */}
+            <label className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#9bb0a4]">
+                Aanbieder
+              </span>
+              <select
+                value={exportOperator}
+                onChange={(e) => setExportOperator(e.target.value)}
+                disabled={exportDataset === 'hourly'}
+                className="h-8 px-2 rounded-[4px] border border-[#1b3829] bg-[#060e0a] text-[#f5f6f4] focus:outline-none focus:border-[#437257] cursor-pointer disabled:opacity-40"
+              >
+                <option value="">Alle aanbieders ({analytics.operators.length})</option>
+                {analytics.operators.map((op) => (
+                  <option key={op.operator_name} value={op.operator_name}>
+                    {op.operator_name} ({op.locations_count})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {/* 6. Bron */}
+            <label className="flex flex-col gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#9bb0a4]">
+                Logbron
+              </span>
+              <select
+                value={exportSource}
+                onChange={(e) => setExportSource(e.target.value as ExportSourceFilter)}
+                disabled={exportDataset === 'stations' || exportDataset === 'hourly'}
+                className="h-8 px-2 rounded-[4px] border border-[#1b3829] bg-[#060e0a] text-[#f5f6f4] focus:outline-none focus:border-[#437257] cursor-pointer disabled:opacity-40"
+              >
+                <option value="all">Alle bronnen</option>
+                <option value="live_poll">Live 2-min metingen</option>
+                <option value="ocpi_status">NDW OCPI transities</option>
+              </select>
+            </label>
           </div>
         </div>
 
@@ -601,6 +828,7 @@ export const ChargingAnalyticsView: React.FC<ChargingAnalyticsViewProps> = ({
             <OccupancyStockChart
               trend24h={hourly_trend}
               trend7d={hourly_trend_7d || []}
+              archive={archive}
               currentOccupancyPct={totals.current_occupancy_pct}
               avgOccupancyPct={totals.avg_occupancy_pct}
               totalOperationalConnectors={operationalConnectors}

@@ -11,6 +11,9 @@ import {
 } from '../types/radar';
 import {
   ChargingAnalyticsResponse,
+  ChargingExportFilters,
+  ChargingHourlyArchiveResponse,
+  ChargingLogArchiveSummary,
   ChargingTimelineRange,
   ChargingTimelineResponse,
   NdwChargingProperties,
@@ -29,7 +32,11 @@ import {
   parseChargingLocationsOcpiStream,
   parseChargingTariffsOcpiStream,
 } from './ndwChargingParser';
-import { ChargingStatsStore } from './chargingStatsStore';
+import {
+  ChargingStatsStore,
+  HourlyArchiveQueryOptions,
+  TimelineQueryOptions,
+} from './chargingStatsStore';
 
 const PDOK_GM1708_URL =
   'https://api.pdok.nl/kadaster/brk-bestuurlijke-gebieden/ogc/v1/collections/gemeentegebied/items?identificatie=GM1708';
@@ -312,16 +319,32 @@ export class NdwWorker {
     return this.chargingStatsStore.computeAnalytics(this.chargingLayer.gm1708Features);
   }
 
-  public getChargingTimeline(range: ChargingTimelineRange): ChargingTimelineResponse {
-    return this.chargingStatsStore.computeTimeline(this.chargingLayer.gm1708Features, range);
+  public getChargingArchive(): ChargingLogArchiveSummary {
+    return this.chargingStatsStore.getArchiveSummary();
   }
 
-  public exportChargingCsv(): { filename: string; content: string } {
-    return this.chargingStatsStore.exportCsv(this.chargingLayer.gm1708Features);
+  public getChargingHourlyArchive(
+    options: HourlyArchiveQueryOptions
+  ): ChargingHourlyArchiveResponse {
+    return this.chargingStatsStore.getHourlyArchive(this.chargingLayer.gm1708Features, options);
   }
 
-  public exportChargingJson(): { filename: string; payload: ChargingAnalyticsResponse } {
-    return this.chargingStatsStore.exportJson(this.chargingLayer.gm1708Features);
+  public getChargingTimeline(
+    options: TimelineQueryOptions | ChargingTimelineRange
+  ): ChargingTimelineResponse {
+    return this.chargingStatsStore.computeTimeline(this.chargingLayer.gm1708Features, options);
+  }
+
+  public exportChargingCsv(
+    filters?: Partial<ChargingExportFilters>
+  ): { filename: string; content: string } {
+    return this.chargingStatsStore.exportCsv(this.chargingLayer.gm1708Features, filters);
+  }
+
+  public exportChargingJson(
+    filters?: Partial<ChargingExportFilters>
+  ): { filename: string; payload: Record<string, any> } {
+    return this.chargingStatsStore.exportJson(this.chargingLayer.gm1708Features, filters);
   }
 
   public getStatus(): NdwStatusResponse {

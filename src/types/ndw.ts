@@ -273,9 +273,74 @@ export interface ChargingTimelinePeaksSummary {
   }>;
 }
 
+export interface ChargingArchiveWeekSummary {
+  week_key: string; // ISO week e.g. '2026-W49'
+  label: string; // e.g. 'Week 49 · 30 nov – 6 dec 2026'
+  short_label: string; // e.g. 'W49 2026'
+  start_ms: number;
+  end_ms: number;
+  start_iso: string;
+  end_iso: string;
+  events_count: number;
+  plug_ins: number;
+  unplugs: number;
+  live_poll_events: number;
+  hourly_buckets_count: number;
+  avg_occupancy_pct: number | null;
+  is_current: boolean;
+}
+
+export interface ChargingArchiveDaySummary {
+  day_key: string; // 'YYYY-MM-DD' in Europe/Amsterdam
+  week_key: string;
+  label: string; // e.g. 'di 1 dec 2026'
+  start_ms: number;
+  end_ms: number;
+  events_count: number;
+  plug_ins: number;
+  unplugs: number;
+  is_today: boolean;
+}
+
+export interface ChargingLogArchiveSummary {
+  tracking_since: string;
+  earliest_event_iso: string | null;
+  latest_event_iso: string | null;
+  total_events_logged: number;
+  total_plug_ins_logged: number;
+  total_unplugs_logged: number;
+  total_live_poll_events: number;
+  total_hourly_buckets: number;
+  weeks_count: number;
+  days_count: number;
+  weeks: ChargingArchiveWeekSummary[];
+  days: ChargingArchiveDaySummary[];
+}
+
+export type ExportDatasetType = 'logs' | 'hourly' | 'stations' | 'complete';
+export type ExportPeriodType = 'all' | 'week' | 'day' | '24h' | '7d' | 'range';
+export type ExportEventTypeFilter = 'all' | 'plug_in' | 'unplug';
+export type ExportSourceFilter = 'all' | 'live_poll' | 'ocpi_status';
+
+export interface ChargingExportFilters {
+  dataset: ExportDatasetType;
+  period: ExportPeriodType;
+  week?: string | null;
+  day?: string | null;
+  from?: string | null;
+  to?: string | null;
+  eventType?: ExportEventTypeFilter;
+  power?: ChargingPowerFilter;
+  operator?: string | null;
+  source?: ExportSourceFilter;
+}
+
 export interface ChargingTimelineResponse {
   municipality: 'GM1708';
   range: ChargingTimelineRange;
+  selected_week: string | null;
+  selected_day: string | null;
+  period_label: string;
   generated_at: string;
   window_start_ms: number;
   window_end_ms: number;
@@ -290,6 +355,16 @@ export interface ChargingTimelineResponse {
   events: ChargingOccupancyEvent[];
   buckets: ChargingTimelineBucket[];
   peaks: ChargingTimelinePeaksSummary;
+  archive: ChargingLogArchiveSummary;
+}
+
+export interface ChargingHourlyArchiveResponse {
+  municipality: 'GM1708';
+  mode: '24h' | '7d' | 'week' | 'all';
+  week_key: string | null;
+  period_label: string;
+  generated_at: string;
+  points: ChargingHourlyTrendPoint[];
 }
 
 export interface ChargingAnalyticsResponse {
@@ -347,4 +422,5 @@ export interface ChargingAnalyticsResponse {
   hourly_trend: ChargingHourlyTrendPoint[];
   hourly_trend_7d: ChargingHourlyTrendPoint[];
   peaks_24h: ChargingTimelinePeaksSummary;
+  archive: ChargingLogArchiveSummary;
 }

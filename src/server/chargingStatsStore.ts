@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   ChargingAnalyticsResponse,
+  ChargingArchiveDaySummary,
+  ChargingArchiveWeekSummary,
+  ChargingExportFilters,
+  ChargingHourlyArchiveResponse,
   ChargingHourlyTrendPoint,
+  ChargingLogArchiveSummary,
   ChargingOccupancyEvent,
   ChargingOperatorRanking,
   ChargingStationSummary,
@@ -14,6 +19,15 @@ import {
   NdwChargingProperties,
   NdwGeoJsonFeature,
 } from '../types/ndw';
+import {
+  ISO_DAY_RE,
+  ISO_WEEK_RE,
+  formatNlDateTimeFull,
+  getAmsterdamDayKey,
+  getAmsterdamIsoWeekKey,
+  parseDayKeyToBoundsMs,
+  parseIsoWeekKeyToBoundsMs,
+} from './timeArchiveHelpers';
 
 interface ActiveSlotSession {
   slotKey: string;
@@ -65,6 +79,14 @@ interface PersistedChargingEvent {
   newOccupied: number;
   totalConnectors: number;
   source: 'live_poll' | 'ocpi_status';
+  // Snapshot station metadata so historical archives remain complete even if NDW changes later
+  address?: string;
+  city?: string;
+  operatorName?: string;
+  isFastCharger?: boolean;
+  maxPowerKw?: number | null;
+  lon?: number;
+  lat?: number;
 }
 
 interface PersistedChargingStoreState {
@@ -75,16 +97,46 @@ interface PersistedChargingStoreState {
   observedMinutes: number;
   stations: Record<string, PersistedStationStats>;
   hourly: Record<string, PersistedHourlyBucket>;
-  events: PersistedChargingEvent[];
+  // Legacy v2 events array (migrated to logs/events-YYYY-Www.ndjson in v3)
+  events?: PersistedChargingEvent[];
 }
 
-const STORE_VERSION = 2;
+interface WeekArchiveMeta {
+  weekKey: string;
+  eventsCount: number;
+  plugIns: number;
+  unplugs: number;
+  livePollEvents: number;
+  earliestTsMs: number | null;
+  latestTsMs: number | null;
+}
+
+interface DayArchiveMeta {
+  dayKey: string;
+  weekKey: string;
+  eventsCount: number;
+  plugIns: number;
+  unplugs: number;
+}
+
+export interface TimelineQueryOptions {
+  range: ChargingTimelineRange;
+  weekKey?: string | null;
+  dayKey?: string | null;
+}
+
+export interface HourlyArchiveQueryOptions {
+  mode: '24h' | '7d' | 'week' | 'all';
+  weekKey?: string | null;
+}
+
+const STORE_VERSION = 3;
 const MAX_GAP_MINUTES = 30;
 const MAX_REASONABLE_SESSION_MIN = 18 * 60; // 18 hours cap for OCPI-seeded or completed sessions
 const MIN_COMPLETED_SESSION_MIN = 2; // ignore sub-2m noise flips
-const MAX_HOURLY_BUCKETS = 168; // 7 days of hourly trend
-const MAX_EVENT_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
-const MAX_PERSISTED_EVENTS = 25_000;
+const MAX_HOURLY_BUCKETS = 24 * 365 * 2; // 2 years of accumulating hourly OHLC buckets (17,520)
+const MAX_OCPI_HARVEST_LOOKBACK_MS = 14 * 24 * 60 * 60 * 1000; // harvest recent OCPI last_updated transitions up to 14d
+const MAX_CACHED_WEEKS_IN_MEM = 16;
 
 function round1(n: number): number {
   return Math.round(n * 10) / 10;
@@ -160,7 +212,6 @@ function parseReasonableStartMs(iso: string | null | undefined, nowMs: number): 
   const ts = Date.parse(iso);
   if (!Number.isFinite(ts)) return null;
   const ageMin = (nowMs - ts) / 60_000;
-  // Valid if timestamp is in the past and within the last 18 hours
   if (ageMin >= 0.5 && ageMin <= MAX_REASONABLE_SESSION_MIN) {
     return ts;
   }
@@ -172,7 +223,6 @@ function computeOccupiedCount(p: NdwChargingProperties): number {
   const avail = Math.max(0, Number(p.available_connectors) || 0);
   const ooo = Math.max(0, Number(p.out_of_order_evses) || 0);
   if (total === 0) return 0;
-  // Prefer derived live availability delta from the high-frequency GeoJSON feed, bounded by operational connectors
   const operational = Math.max(0, total - ooo);
   const derivedOccupied = Math.max(0, operational - avail);
   if (derivedOccupied > 0) return Math.min(operational, derivedOccupied);
@@ -180,20 +230,52 @@ function computeOccupiedCount(p: NdwChargingProperties): number {
   return 0;
 }
 
+function slugifyFilenamePart(raw: string): string {
+  return raw
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32);
+}
+
 export class ChargingStatsStore {
   private readonly filePath: string;
+  private readonly logsDir: string;
   private state: PersistedChargingStoreState;
   private dirty = false;
   private lastSavedAt = 0;
 
-  private eventDedupSet = new Set<string>();
+  // Persistent multi-week NDJSON archive index + bounded week cache + pending append buffers
+  private weekMetaMap = new Map<string, WeekArchiveMeta>();
+  private dayMetaMap = new Map<string, DayArchiveMeta>();
+  private weekEventsCache = new Map<string, PersistedChargingEvent[]>();
+  private weekDedupSets = new Map<string, Set<string>>();
+  private pendingWeekAppends = new Map<string, PersistedChargingEvent[]>();
 
   constructor(cacheDir: string) {
     this.filePath = path.join(cacheDir, 'gm1708-charging-occupancy.json');
+    this.logsDir = path.join(cacheDir, 'logs');
     this.state = this.loadFromDisk();
-    for (const ev of this.state.events) {
-      if (ev.dedupKey) this.eventDedupSet.add(ev.dedupKey);
+    this.ensureLogsDir();
+    this.scanExistingLogArchives();
+    this.migrateLegacyInlineEvents();
+  }
+
+  private ensureLogsDir(): void {
+    try {
+      if (!fs.existsSync(this.logsDir)) {
+        fs.mkdirSync(this.logsDir, { recursive: true });
+      }
+    } catch (err) {
+      console.warn('Kon laadpalen-logging map niet aanmaken:', err);
     }
+  }
+
+  private getWeekLogFilePath(weekKey: string): string | null {
+    if (!ISO_WEEK_RE.test(weekKey)) return null;
+    return path.join(this.logsDir, `events-${weekKey}.ndjson`);
   }
 
   private createEmptyState(): PersistedChargingStoreState {
@@ -205,7 +287,6 @@ export class ChargingStatsStore {
       observedMinutes: 0,
       stations: {},
       hourly: {},
-      events: [],
     };
   }
 
@@ -217,12 +298,11 @@ export class ChargingStatsStore {
       const raw = JSON.parse(fs.readFileSync(this.filePath, 'utf8'));
       if (
         !raw ||
-        (raw.version !== STORE_VERSION && raw.version !== 1) ||
+        (raw.version !== STORE_VERSION && raw.version !== 2 && raw.version !== 1) ||
         typeof raw.stations !== 'object'
       ) {
         return this.createEmptyState();
       }
-      const events: PersistedChargingEvent[] = Array.isArray(raw.events) ? raw.events : [];
       return {
         version: STORE_VERSION,
         trackingSinceIso:
@@ -232,48 +312,242 @@ export class ChargingStatsStore {
         observedMinutes: Number(raw.observedMinutes) || 0,
         stations: raw.stations || {},
         hourly: raw.hourly || {},
-        events,
+        events: Array.isArray(raw.events) ? raw.events : undefined,
       };
     } catch {
       return this.createEmptyState();
     }
   }
 
+  private indexEventInMeta(ev: PersistedChargingEvent, weekKey: string): void {
+    let wm = this.weekMetaMap.get(weekKey);
+    if (!wm) {
+      wm = {
+        weekKey,
+        eventsCount: 0,
+        plugIns: 0,
+        unplugs: 0,
+        livePollEvents: 0,
+        earliestTsMs: null,
+        latestTsMs: null,
+      };
+      this.weekMetaMap.set(weekKey, wm);
+    }
+    wm.eventsCount += 1;
+    if (ev.type === 'plug_in') wm.plugIns += ev.delta;
+    else wm.unplugs += ev.delta;
+    if (ev.source === 'live_poll') wm.livePollEvents += 1;
+    if (wm.earliestTsMs === null || ev.tsMs < wm.earliestTsMs) wm.earliestTsMs = ev.tsMs;
+    if (wm.latestTsMs === null || ev.tsMs > wm.latestTsMs) wm.latestTsMs = ev.tsMs;
+
+    const dayKey = getAmsterdamDayKey(ev.tsMs);
+    let dm = this.dayMetaMap.get(dayKey);
+    if (!dm) {
+      dm = {
+        dayKey,
+        weekKey,
+        eventsCount: 0,
+        plugIns: 0,
+        unplugs: 0,
+      };
+      this.dayMetaMap.set(dayKey, dm);
+    }
+    dm.eventsCount += 1;
+    if (ev.type === 'plug_in') dm.plugIns += ev.delta;
+    else dm.unplugs += ev.delta;
+  }
+
+  private readWeekFileRaw(weekKey: string): PersistedChargingEvent[] {
+    const filePath = this.getWeekLogFilePath(weekKey);
+    if (!filePath || !fs.existsSync(filePath)) return [];
+    try {
+      const content = fs.readFileSync(filePath, 'utf8');
+      if (!content) return [];
+      const lines = content.split('\n');
+      const seen = new Set<string>();
+      const events: PersistedChargingEvent[] = [];
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        try {
+          const parsed = JSON.parse(trimmed) as PersistedChargingEvent;
+          if (!parsed || typeof parsed.tsMs !== 'number' || !parsed.stationId) continue;
+          const dk = parsed.dedupKey || parsed.id;
+          if (dk && seen.has(dk)) continue;
+          if (dk) seen.add(dk);
+          events.push(parsed);
+        } catch {
+          // ignore corrupted line
+        }
+      }
+      events.sort((a, b) => a.tsMs - b.tsMs);
+      return events;
+    } catch (err) {
+      console.warn(`Kon logbestand voor week ${weekKey} niet lezen:`, err);
+      return [];
+    }
+  }
+
+  private scanExistingLogArchives(): void {
+    try {
+      if (!fs.existsSync(this.logsDir)) return;
+      const files = fs
+        .readdirSync(this.logsDir)
+        .filter((f) => f.startsWith('events-') && f.endsWith('.ndjson'))
+        .sort();
+
+      const currentWeekKey = getAmsterdamIsoWeekKey(Date.now());
+      const prevWeekKey = getAmsterdamIsoWeekKey(Date.now() - 7 * 86_400_000);
+
+      for (const fname of files) {
+        const weekKey = fname.slice('events-'.length, -'.ndjson'.length);
+        if (!ISO_WEEK_RE.test(weekKey)) continue;
+        const events = this.readWeekFileRaw(weekKey);
+        const dedup = new Set<string>();
+        for (const ev of events) {
+          if (ev.dedupKey) dedup.add(ev.dedupKey);
+          this.indexEventInMeta(ev, weekKey);
+        }
+        // Keep current and previous weeks hot in memory; older weeks stay indexed and load on demand
+        if (weekKey === currentWeekKey || weekKey === prevWeekKey || files.length <= 6) {
+          this.weekEventsCache.set(weekKey, events);
+          this.weekDedupSets.set(weekKey, dedup);
+        }
+      }
+    } catch (err) {
+      console.warn('Kon bestaande laadpalen-logarchieven niet indexeren:', err);
+    }
+  }
+
+  private migrateLegacyInlineEvents(): void {
+    const legacy = this.state.events;
+    if (!Array.isArray(legacy) || legacy.length === 0) {
+      delete this.state.events;
+      return;
+    }
+    let migrated = 0;
+    for (const ev of legacy) {
+      if (!ev || typeof ev.tsMs !== 'number' || !ev.stationId) continue;
+      if (this.recordEvent(ev)) {
+        migrated += 1;
+      }
+    }
+    // Remove inline array from v3 snapshot once migrated to weekly NDJSON files
+    delete this.state.events;
+    this.dirty = true;
+    this.saveToDisk(true);
+    if (migrated > 0) {
+      console.log(`Gemigreerd naar opbouwend weekarchief: ${migrated} GM1708 laadpaal-events.`);
+    }
+  }
+
+  private ensureWeekLoaded(weekKey: string): {
+    events: PersistedChargingEvent[];
+    dedup: Set<string>;
+  } {
+    let events = this.weekEventsCache.get(weekKey);
+    let dedup = this.weekDedupSets.get(weekKey);
+    if (events && dedup) {
+      // Refresh LRU insertion order
+      this.weekEventsCache.delete(weekKey);
+      this.weekEventsCache.set(weekKey, events);
+      return { events, dedup };
+    }
+
+    events = this.readWeekFileRaw(weekKey);
+    dedup = new Set<string>();
+    for (const ev of events) {
+      if (ev.dedupKey) dedup.add(ev.dedupKey);
+    }
+
+    // Merge any unflushed pending appends for this week
+    const pending = this.pendingWeekAppends.get(weekKey);
+    if (pending && pending.length > 0) {
+      for (const ev of pending) {
+        if (ev.dedupKey && dedup.has(ev.dedupKey)) continue;
+        if (ev.dedupKey) dedup.add(ev.dedupKey);
+        events.push(ev);
+      }
+      events.sort((a, b) => a.tsMs - b.tsMs);
+    }
+
+    // Evict oldest cached week if cache exceeds bound (never evict a week with pending writes)
+    if (this.weekEventsCache.size >= MAX_CACHED_WEEKS_IN_MEM) {
+      for (const oldestKey of this.weekEventsCache.keys()) {
+        if (oldestKey !== weekKey && !this.pendingWeekAppends.has(oldestKey)) {
+          this.weekEventsCache.delete(oldestKey);
+          this.weekDedupSets.delete(oldestKey);
+          break;
+        }
+      }
+    }
+
+    this.weekEventsCache.set(weekKey, events);
+    this.weekDedupSets.set(weekKey, dedup);
+    return { events, dedup };
+  }
+
   private recordEvent(ev: PersistedChargingEvent): boolean {
-    if (this.eventDedupSet.has(ev.dedupKey)) return false;
-    this.eventDedupSet.add(ev.dedupKey);
-    this.state.events.push(ev);
+    if (!Number.isFinite(ev.tsMs) || ev.tsMs <= 0) return false;
+    const weekKey = getAmsterdamIsoWeekKey(ev.tsMs);
+    const { events, dedup } = this.ensureWeekLoaded(weekKey);
+    if (ev.dedupKey && dedup.has(ev.dedupKey)) return false;
+
+    if (ev.dedupKey) dedup.add(ev.dedupKey);
+    events.push(ev);
+
+    let pending = this.pendingWeekAppends.get(weekKey);
+    if (!pending) {
+      pending = [];
+      this.pendingWeekAppends.set(weekKey, pending);
+    }
+    pending.push(ev);
+
+    this.indexEventInMeta(ev, weekKey);
+    this.dirty = true;
     return true;
   }
 
-  private pruneOldEvents(nowMs: number): void {
-    const cutoff = nowMs - MAX_EVENT_AGE_MS;
-    if (
-      this.state.events.length > MAX_PERSISTED_EVENTS ||
-      (this.state.events.length > 0 && this.state.events[0].tsMs < cutoff)
-    ) {
-      this.state.events = this.state.events
-        .filter((e) => e.tsMs >= cutoff && e.tsMs <= nowMs + 60_000)
-        .sort((a, b) => a.tsMs - b.tsMs);
-      if (this.state.events.length > MAX_PERSISTED_EVENTS) {
-        this.state.events = this.state.events.slice(-MAX_PERSISTED_EVENTS);
+  private flushPendingEventLogs(): void {
+    if (this.pendingWeekAppends.size === 0) return;
+    this.ensureLogsDir();
+    for (const [weekKey, batch] of this.pendingWeekAppends.entries()) {
+      if (batch.length === 0) continue;
+      const filePath = this.getWeekLogFilePath(weekKey);
+      if (!filePath) continue;
+      try {
+        const lines = batch.map((ev) => JSON.stringify(ev)).join('\n') + '\n';
+        fs.appendFileSync(filePath, lines, 'utf8');
+        this.pendingWeekAppends.delete(weekKey);
+      } catch (err) {
+        console.warn(`Kon laadpalen-events voor ${weekKey} niet wegschrijven:`, err);
       }
-      this.eventDedupSet = new Set(this.state.events.map((e) => e.dedupKey));
     }
   }
 
   public saveToDisk(force = false): void {
-    if (!this.dirty && !force) return;
+    if (!this.dirty && this.pendingWeekAppends.size === 0 && !force) return;
     const now = Date.now();
     if (!force && now - this.lastSavedAt < 30_000) return;
+
+    this.flushPendingEventLogs();
 
     try {
       const dir = path.dirname(this.filePath);
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
+      const snapshot: PersistedChargingStoreState = {
+        version: STORE_VERSION,
+        trackingSinceIso: this.state.trackingSinceIso,
+        lastPollAtMs: this.state.lastPollAtMs,
+        observedPolls: this.state.observedPolls,
+        observedMinutes: this.state.observedMinutes,
+        stations: this.state.stations,
+        hourly: this.state.hourly,
+      };
       const tmp = `${this.filePath}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.state), 'utf8');
+      fs.writeFileSync(tmp, JSON.stringify(snapshot), 'utf8');
       fs.renameSync(tmp, this.filePath);
       this.dirty = false;
       this.lastSavedAt = now;
@@ -283,8 +557,163 @@ export class ChargingStatsStore {
   }
 
   /**
+   * Loads all archived events intersecting [startMs, endMs].
+   * Pass startMs = 0 and endMs = Infinity to read the complete accumulated log archive.
+   */
+  private getEventsInRange(startMs: number, endMs: number): PersistedChargingEvent[] {
+    const weekKeys = Array.from(this.weekMetaMap.keys()).sort();
+    const out: PersistedChargingEvent[] = [];
+
+    for (const wk of weekKeys) {
+      const bounds = parseIsoWeekKeyToBoundsMs(wk);
+      if (bounds) {
+        if (bounds.endMs < startMs || bounds.startMs > endMs) continue;
+      }
+      const { events } = this.ensureWeekLoaded(wk);
+      for (const ev of events) {
+        if (ev.tsMs >= startMs && ev.tsMs <= endMs) {
+          out.push(ev);
+        }
+      }
+    }
+
+    out.sort((a, b) => a.tsMs - b.tsMs);
+    return out;
+  }
+
+  /**
+   * Builds the full summary of all recorded ISO weeks and calendar days in the persistent log archive.
+   */
+  public getArchiveSummary(nowMs = Date.now()): ChargingLogArchiveSummary {
+    const currentWeekKey = getAmsterdamIsoWeekKey(nowMs);
+    const todayDayKey = getAmsterdamDayKey(nowMs);
+
+    // Also include weeks that have recorded hourly buckets even if zero events happened in that week
+    const hourlyByWeek = new Map<
+      string,
+      { bucketsCount: number; occPctSum: number; occSamples: number }
+    >();
+    const allWeekKeys = new Set<string>(this.weekMetaMap.keys());
+    allWeekKeys.add(currentWeekKey);
+
+    for (const bucket of Object.values(this.state.hourly)) {
+      const ts = Date.parse(bucket.hourIso);
+      if (!Number.isFinite(ts)) continue;
+      const wk = getAmsterdamIsoWeekKey(ts);
+      allWeekKeys.add(wk);
+      let entry = hourlyByWeek.get(wk);
+      if (!entry) {
+        entry = { bucketsCount: 0, occPctSum: 0, occSamples: 0 };
+        hourlyByWeek.set(wk, entry);
+      }
+      entry.bucketsCount += 1;
+      if (bucket.samples > 0) {
+        entry.occPctSum += bucket.occupancyPctSum;
+        entry.occSamples += bucket.samples;
+      }
+    }
+
+    let totalEvents = 0;
+    let totalPlugIns = 0;
+    let totalUnplugs = 0;
+    let totalLivePoll = 0;
+    let earliestTs: number | null = null;
+    let latestTs: number | null = null;
+
+    const weeks: ChargingArchiveWeekSummary[] = [];
+    for (const wk of Array.from(allWeekKeys)) {
+      const bounds = parseIsoWeekKeyToBoundsMs(wk);
+      if (!bounds) continue;
+      const wm = this.weekMetaMap.get(wk);
+      const hm = hourlyByWeek.get(wk);
+      const eventsCount = wm?.eventsCount ?? 0;
+      const plugIns = wm?.plugIns ?? 0;
+      const unplugs = wm?.unplugs ?? 0;
+      const livePoll = wm?.livePollEvents ?? 0;
+
+      totalEvents += eventsCount;
+      totalPlugIns += plugIns;
+      totalUnplugs += unplugs;
+      totalLivePoll += livePoll;
+
+      if (wm?.earliestTsMs !== null && wm?.earliestTsMs !== undefined) {
+        if (earliestTs === null || wm.earliestTsMs < earliestTs) earliestTs = wm.earliestTsMs;
+      }
+      if (wm?.latestTsMs !== null && wm?.latestTsMs !== undefined) {
+        if (latestTs === null || wm.latestTsMs > latestTs) latestTs = wm.latestTsMs;
+      }
+
+      const avgOcc =
+        hm && hm.occSamples > 0 ? round1(hm.occPctSum / hm.occSamples) : null;
+
+      weeks.push({
+        week_key: wk,
+        label: bounds.label,
+        short_label: bounds.shortLabel,
+        start_ms: bounds.startMs,
+        end_ms: bounds.endMs,
+        start_iso: new Date(bounds.startMs).toISOString(),
+        end_iso: new Date(bounds.endMs).toISOString(),
+        events_count: eventsCount,
+        plug_ins: plugIns,
+        unplugs,
+        live_poll_events: livePoll,
+        hourly_buckets_count: hm?.bucketsCount ?? 0,
+        avg_occupancy_pct: avgOcc,
+        is_current: wk === currentWeekKey,
+      });
+    }
+
+    // Sort newest week first
+    weeks.sort((a, b) => b.start_ms - a.start_ms);
+
+    const days: ChargingArchiveDaySummary[] = [];
+    const allDayKeys = new Set<string>(this.dayMetaMap.keys());
+    allDayKeys.add(todayDayKey);
+
+    for (const dk of Array.from(allDayKeys)) {
+      const bounds = parseDayKeyToBoundsMs(dk);
+      if (!bounds) continue;
+      const dm = this.dayMetaMap.get(dk);
+      days.push({
+        day_key: dk,
+        week_key: dm?.weekKey || getAmsterdamIsoWeekKey(bounds.startMs + 12 * 3_600_000),
+        label: bounds.label,
+        start_ms: bounds.startMs,
+        end_ms: bounds.endMs,
+        events_count: dm?.eventsCount ?? 0,
+        plug_ins: dm?.plugIns ?? 0,
+        unplugs: dm?.unplugs ?? 0,
+        is_today: dk === todayDayKey,
+      });
+    }
+    days.sort((a, b) => b.start_ms - a.start_ms);
+
+    const trackingStartMs = Date.parse(this.state.trackingSinceIso);
+    const effectiveTrackingSince =
+      earliestTs !== null && (!Number.isFinite(trackingStartMs) || earliestTs < trackingStartMs)
+        ? new Date(earliestTs).toISOString()
+        : this.state.trackingSinceIso;
+
+    return {
+      tracking_since: effectiveTrackingSince,
+      earliest_event_iso: earliestTs !== null ? new Date(earliestTs).toISOString() : null,
+      latest_event_iso: latestTs !== null ? new Date(latestTs).toISOString() : null,
+      total_events_logged: totalEvents,
+      total_plug_ins_logged: totalPlugIns,
+      total_unplugs_logged: totalUnplugs,
+      total_live_poll_events: totalLivePoll,
+      total_hourly_buckets: Object.keys(this.state.hourly).length,
+      weeks_count: weeks.length,
+      days_count: days.length,
+      weeks,
+      days,
+    };
+  }
+
+  /**
    * Ingests a fresh snapshot of GM1708 charging stations, tracking per-connector sessions,
-   * elapsed occupancy durations, occupancy ratios, and hourly fleet trends.
+   * elapsed occupancy durations, occupancy ratios, persistent weekly event logs, and hourly fleet trends.
    */
   public ingest(
     gm1708Features: Array<NdwGeoJsonFeature<NdwChargingProperties>>,
@@ -295,7 +724,6 @@ export class ChargingStatsStore {
     const prevPollMs = this.state.lastPollAtMs;
     const rawDeltaMin = prevPollMs > 0 ? (nowMs - prevPollMs) / 60_000 : 0;
     const isGap = prevPollMs > 0 && rawDeltaMin > MAX_GAP_MINUTES;
-    // Count a baseline observation slice of 2 min on first boot or valid delta between 0.25 and 30 min
     const stepMin =
       prevPollMs === 0 ? 2 : isGap ? 2 : Math.max(0.25, Math.min(MAX_GAP_MINUTES, rawDeltaMin));
 
@@ -316,11 +744,22 @@ export class ChargingStatsStore {
 
     for (const feat of gm1708Features) {
       const p = feat.properties;
+      const [lon, lat] = feat.geometry.coordinates;
       const total = Math.max(0, Number(p.total_connectors) || 0);
       const ooo = Math.max(0, Number(p.out_of_order_evses) || 0);
       const operational = Math.max(0, total - ooo);
       const occupied = computeOccupiedCount(p);
       const hasOutage = ooo > 0 || p.status === 'out_of_order';
+
+      const snapMeta = {
+        address: p.address || p.name || 'Laadpaal',
+        city: p.city || 'Steenwijkerland',
+        operatorName: p.operator_name || 'Onbekende aanbieder',
+        isFastCharger: Boolean(p.is_fast_charger),
+        maxPowerKw: p.max_power_kw ?? null,
+        lon,
+        lat,
+      };
 
       fleetTotalOperational += operational;
       fleetOccupied += occupied;
@@ -375,6 +814,7 @@ export class ChargingStatsStore {
           newOccupied: occupied,
           totalConnectors: total,
           source: 'live_poll',
+          ...snapMeta,
         });
         if (recorded) {
           if (evType === 'plug_in') pollPlugIns += absDelta;
@@ -382,8 +822,7 @@ export class ChargingStatsStore {
         }
       }
 
-      // 2. Harvest real NDW OCPI EVSE transition timestamps from the last 7 days (deduplicated)
-      // OCPI evse.last_updated marks when that connector entered CHARGING (plug_in) or AVAILABLE (unplug).
+      // 2. Harvest real NDW OCPI EVSE transition timestamps (deduplicated & archived permanently)
       if (Array.isArray(p.evses) && p.evses.length > 0) {
         for (const ev of p.evses) {
           const evStatus = String(ev.status || '').toUpperCase();
@@ -392,7 +831,7 @@ export class ChargingStatsStore {
           const evTs = Date.parse(ev.last_updated);
           if (!Number.isFinite(evTs)) continue;
           const ageMs = nowMs - evTs;
-          if (ageMs < 0 || ageMs > MAX_EVENT_AGE_MS) continue;
+          if (ageMs < 0 || ageMs > MAX_OCPI_HARVEST_LOOKBACK_MS) continue;
 
           const evType: 'plug_in' | 'unplug' = evStatus === 'CHARGING' ? 'plug_in' : 'unplug';
           const evUid = ev.uid || ev.evse_id || 'evse';
@@ -405,17 +844,18 @@ export class ChargingStatsStore {
             stationId: p.id,
             type: evType,
             delta: 1,
-            prevOccupied: evType === 'plug_in' ? Math.max(0, occupied - 1) : Math.min(total, occupied + 1),
+            prevOccupied:
+              evType === 'plug_in' ? Math.max(0, occupied - 1) : Math.min(total, occupied + 1),
             newOccupied: occupied,
             totalConnectors: total,
             source: 'ocpi_status',
+            ...snapMeta,
           });
         }
       } else if (p.last_updated) {
-        // Fallback: location-level NDW last_updated when EVSE array isn't enriched yet
         const locTs = Date.parse(p.last_updated);
         const ageMs = nowMs - locTs;
-        if (Number.isFinite(locTs) && ageMs >= 0 && ageMs <= MAX_EVENT_AGE_MS) {
+        if (Number.isFinite(locTs) && ageMs >= 0 && ageMs <= MAX_OCPI_HARVEST_LOOKBACK_MS) {
           const evType: 'plug_in' | 'unplug' = occupied > 0 ? 'plug_in' : 'unplug';
           const minuteBucket = Math.floor(locTs / 60_000);
           const dedupKey = `ocpi_loc|${p.id}|${evType}|${minuteBucket}`;
@@ -426,10 +866,12 @@ export class ChargingStatsStore {
             stationId: p.id,
             type: evType,
             delta: 1,
-            prevOccupied: evType === 'plug_in' ? Math.max(0, occupied - 1) : Math.min(total, occupied + 1),
+            prevOccupied:
+              evType === 'plug_in' ? Math.max(0, occupied - 1) : Math.min(total, occupied + 1),
             newOccupied: occupied,
             totalConnectors: total,
             source: 'ocpi_status',
+            ...snapMeta,
           });
         }
       }
@@ -446,8 +888,6 @@ export class ChargingStatsStore {
         }
       }
 
-      // Build currently occupied slot keys
-      // Prefer explicit OCPI EVSE UIDs if they match the live occupied count; otherwise use deterministic slot indices
       const chargingEvses = Array.isArray(p.evses)
         ? p.evses.filter((ev) => String(ev.status || '').toUpperCase() === 'CHARGING')
         : [];
@@ -464,7 +904,6 @@ export class ChargingStatsStore {
         }
       } else {
         const locationHint = parseReasonableStartMs(p.last_updated, nowMs);
-        // Preserve existing active slot keys first so running sessions continue uninterrupted
         const existingKeys = Object.keys(st.activeSlots).sort();
         for (let i = 0; i < occupied; i++) {
           const key = existingKeys[i] || `slot_${i + 1}`;
@@ -472,7 +911,6 @@ export class ChargingStatsStore {
         }
       }
 
-      // Close sessions that are no longer occupied
       for (const existingKey of Object.keys(st.activeSlots)) {
         if (!currentSlotStarts.has(existingKey)) {
           const sess = st.activeSlots[existingKey];
@@ -484,19 +922,15 @@ export class ChargingStatsStore {
         }
       }
 
-      // Start or extend active sessions
       for (const [slotKey, info] of currentSlotStarts.entries()) {
         const existing = st.activeSlots[slotKey];
         if (existing) {
           existing.lastSeenMs = nowMs;
           existing.isFast = Boolean(p.is_fast_charger);
-          // Cap runaway sessions (> 18h)
           if ((nowMs - existing.startedAtMs) / 60_000 > MAX_REASONABLE_SESSION_MIN) {
             existing.startedAtMs = nowMs - MAX_REASONABLE_SESSION_MIN * 60_000;
           }
         } else {
-          // On initial observation (pollCount === 1 or after gap), seed from OCPI last_updated if available;
-          // during live transitions (connector just flipped from free to occupied), start right now!
           const canSeed = st.pollCount === 1 || isGap;
           const startedAtMs = canSeed && info.startHintMs ? info.startHintMs : nowMs;
           st.activeSlots[slotKey] = {
@@ -513,10 +947,7 @@ export class ChargingStatsStore {
       st.lastPolledAtMs = nowMs;
     }
 
-    // Prune rolling 7-day events
-    this.pruneOldEvents(nowMs);
-
-    // Record hourly OHLC + event trend bucket
+    // Record accumulating hourly OHLC + event trend bucket (kept up to 2 years!)
     const { key: hourKey, iso: hourIso } = formatHourKey(new Date(nowMs));
     const currentOccPct =
       fleetTotalOperational > 0 ? round1((fleetOccupied / fleetTotalOperational) * 100) : 0;
@@ -550,7 +981,7 @@ export class ChargingStatsStore {
     bucket.plugIns = (bucket.plugIns || 0) + pollPlugIns;
     bucket.unplugs = (bucket.unplugs || 0) + pollUnplugs;
 
-    // Trim old hourly buckets
+    // Trim only beyond 2 full years of hourly history
     const hourKeys = Object.keys(this.state.hourly).sort();
     if (hourKeys.length > MAX_HOURLY_BUCKETS) {
       for (const oldKey of hourKeys.slice(0, hourKeys.length - MAX_HOURLY_BUCKETS)) {
@@ -563,7 +994,9 @@ export class ChargingStatsStore {
   }
 
   private recordCompletedSession(st: PersistedStationStats, durationMin: number): void {
-    const clamped = round1(Math.max(MIN_COMPLETED_SESSION_MIN, Math.min(MAX_REASONABLE_SESSION_MIN, durationMin)));
+    const clamped = round1(
+      Math.max(MIN_COMPLETED_SESSION_MIN, Math.min(MAX_REASONABLE_SESSION_MIN, durationMin))
+    );
     st.completedSessionsCount += 1;
     st.completedSessionMinutesSum = round1(st.completedSessionMinutesSum + clamped);
     st.recentSessionDurationsMin.push(clamped);
@@ -572,10 +1005,6 @@ export class ChargingStatsStore {
     }
   }
 
-  /**
-   * Enriches charging features in-place with occupied_connectors, occupancy % and average session duration
-   * so map markers, popups and the detail drawer show exact per-station occupancy telemetry.
-   */
   public enrichFeatures(
     features: Array<NdwGeoJsonFeature<NdwChargingProperties>>,
     nowMs = Date.now()
@@ -648,7 +1077,6 @@ export class ChargingStatsStore {
     let sumOccConnMin = 0;
     let sumTotalConnMin = 0;
 
-    // Session duration pools across GM1708
     const allSessionDurations: number[] = [];
     const regularSessionDurations: number[] = [];
     const fastSessionDurations: number[] = [];
@@ -656,7 +1084,6 @@ export class ChargingStatsStore {
     let totalActiveSessions = 0;
     let longestActiveSessionMin: number | null = null;
 
-    // Operator aggregator
     interface OpAgg {
       operator_name: string;
       locations_count: number;
@@ -783,7 +1210,6 @@ export class ChargingStatsStore {
       };
       summaries.push(summary);
 
-      // Aggregate per operator
       const opName = summary.operator_name;
       let op = opMap.get(opName);
       if (!op) {
@@ -827,7 +1253,6 @@ export class ChargingStatsStore {
       op.sessionsCount += sessionsCount;
     }
 
-    // Tariff metrics
     const withPrice = summaries.filter(
       (s) => typeof s.energy_eur_kwh === 'number' && Number.isFinite(s.energy_eur_kwh)
     );
@@ -857,8 +1282,6 @@ export class ChargingStatsStore {
           })()
         : null;
 
-    // Popularity comparators:
-    // Most popular = highest historical occupancy %, tie-break by occupied minutes, active occupied connectors, avg session duration, total connectors
     const sortMostPopular = (a: ChargingStationSummary, b: ChargingStationSummary) => {
       if (b.occupancy_pct !== a.occupancy_pct) return b.occupancy_pct - a.occupancy_pct;
       if (b.occupied_minutes_total !== a.occupied_minutes_total) {
@@ -872,7 +1295,6 @@ export class ChargingStatsStore {
       return b.total_connectors - a.total_connectors;
     };
 
-    // Least popular = lowest historical occupancy % among operational chargers (exclude completely broken stations from "minst populair" unless no other option)
     const sortLeastPopular = (a: ChargingStationSummary, b: ChargingStationSummary) => {
       const aBroken = a.status === 'out_of_order' ? 1 : 0;
       const bBroken = b.status === 'out_of_order' ? 1 : 0;
@@ -884,21 +1306,12 @@ export class ChargingStatsStore {
       if (a.occupied_connectors !== b.occupied_connectors) {
         return a.occupied_connectors - b.occupied_connectors;
       }
-      // Among equally unused poles, list stations with more available connectors first (most unused capacity)
       return b.total_connectors - a.total_connectors;
     };
 
     const regularStations = summaries.filter((s) => !s.is_fast_charger);
     const fastStations = summaries.filter((s) => s.is_fast_charger);
 
-    const top10PopularRegular = [...regularStations].sort(sortMostPopular).slice(0, 10);
-    const top10LeastPopularRegular = [...regularStations].sort(sortLeastPopular).slice(0, 10);
-    const top10PopularFast = [...fastStations].sort(sortMostPopular).slice(0, 10);
-    const top10LeastPopularFast = [...fastStations].sort(sortLeastPopular).slice(0, 10);
-    const top10PopularAll = [...summaries].sort(sortMostPopular).slice(0, 10);
-    const top10LeastPopularAll = [...summaries].sort(sortLeastPopular).slice(0, 10);
-
-    // Operator ranking (ranked by popularity: active/historical usage & occupancy combined with fleet usage)
     const operatorRows: ChargingOperatorRanking[] = Array.from(opMap.values()).map((op) => {
       const operational = Math.max(0, op.connectors_count - op.out_of_order_connectors);
       const currentOccPct =
@@ -916,7 +1329,6 @@ export class ChargingStatsStore {
       const minPrice = op.prices.length > 0 ? round2(Math.min(...op.prices)) : null;
       const maxPrice = op.prices.length > 0 ? round2(Math.max(...op.prices)) : null;
 
-      // Popularity score balances real usage volume (occupied connectors & sessions) and occupancy rate
       const popularityScore = round1(
         op.occupied_connectors * 10 + op.sessionsCount * 4 + avgOccPct * 0.5 + op.occConnMin * 0.05
       );
@@ -955,7 +1367,6 @@ export class ChargingStatsStore {
       op.rank = idx + 1;
     });
 
-    // Outages list (full outages first, then by broken EVSE count desc)
     const outages = summaries
       .filter((s) => s.has_outage)
       .sort((a, b) => {
@@ -974,10 +1385,20 @@ export class ChargingStatsStore {
     const avgFleetOccupancyPct =
       sumTotalConnMin > 0 ? round1((sumOccConnMin / sumTotalConnMin) * 100) : currentFleetOccupancyPct;
 
-    // Continuous 24h & 7d stock-chart hourly trends (real live poll buckets + real OCPI event reconstruction)
-    const hourlyTrend24h = this.buildHourlyTrendSeries(gm1708Features, 24, nowMs);
-    const hourlyTrend7d = this.buildHourlyTrendSeries(gm1708Features, 168, nowMs);
-    const timelineDay = this.computeTimeline(gm1708Features, 'day', nowMs);
+    const hourlyTrend24h = this.buildHourlyTrendSeriesWindow(
+      gm1708Features,
+      Math.floor(nowMs / 3_600_000) * 3_600_000 - 23 * 3_600_000,
+      nowMs,
+      nowMs
+    );
+    const hourlyTrend7d = this.buildHourlyTrendSeriesWindow(
+      gm1708Features,
+      Math.floor(nowMs / 3_600_000) * 3_600_000 - 167 * 3_600_000,
+      nowMs,
+      nowMs
+    );
+    const archive = this.getArchiveSummary(nowMs);
+    const timelineDay = this.computeTimeline(gm1708Features, { range: 'day' }, nowMs);
 
     const avgSessionMin =
       allSessionDurations.length > 0
@@ -996,13 +1417,13 @@ export class ChargingStatsStore {
 
     const measurementNote =
       totalCompletedSessions > 0
-        ? `Gemeten uit ${totalCompletedSessions} afgeronde en ${totalActiveSessions} lopende laadsessies (NDW OCPI live-monitoring).`
+        ? `Gemeten uit ${totalCompletedSessions} afgeronde en ${totalActiveSessions} lopende laadsessies (NDW OCPI opbouwende monitoring).`
         : `Gebaseerd op ${totalActiveSessions} lopende laadsessies (starttijd uit NDW OCPI-statusupdates + live 2-minuten monitoring).`;
 
     return {
       municipality: 'GM1708',
       generated_at: new Date(nowMs).toISOString(),
-      tracking_since: this.state.trackingSinceIso,
+      tracking_since: archive.tracking_since,
       observed_polls: this.state.observedPolls,
       observed_minutes: this.state.observedMinutes,
       totals: {
@@ -1042,33 +1463,39 @@ export class ChargingStatsStore {
         all_by_price: byPriceAsc,
       },
       rankings: {
-        top10_popular_regular: top10PopularRegular,
-        top10_least_popular_regular: top10LeastPopularRegular,
-        top10_popular_fast: top10PopularFast,
-        top10_least_popular_fast: top10LeastPopularFast,
-        top10_popular_all: top10PopularAll,
-        top10_least_popular_all: top10LeastPopularAll,
+        top10_popular_regular: [...regularStations].sort(sortMostPopular).slice(0, 10),
+        top10_least_popular_regular: [...regularStations].sort(sortLeastPopular).slice(0, 10),
+        top10_popular_fast: [...fastStations].sort(sortMostPopular).slice(0, 10),
+        top10_least_popular_fast: [...fastStations].sort(sortLeastPopular).slice(0, 10),
+        top10_popular_all: [...summaries].sort(sortMostPopular).slice(0, 10),
+        top10_least_popular_all: [...summaries].sort(sortLeastPopular).slice(0, 10),
       },
       operators: operatorRows,
       outages,
       hourly_trend: hourlyTrend24h,
       hourly_trend_7d: hourlyTrend7d,
       peaks_24h: timelineDay.peaks,
+      archive,
     };
   }
 
   /**
-   * Builds a continuous hourly OHLC + event-volume series for the stock-style chart
-   * by merging live-polled hourly buckets with event-reconstructed occupancy for earlier hours.
+   * Builds a continuous hourly OHLC + event-volume series for any historical or live [startMs, endMs] window.
    */
-  public buildHourlyTrendSeries(
+  public buildHourlyTrendSeriesWindow(
     gm1708Features: Array<NdwGeoJsonFeature<NdwChargingProperties>>,
-    hoursCount: number,
+    windowStartMs: number,
+    windowEndMs: number,
     nowMs = Date.now()
   ): ChargingHourlyTrendPoint[] {
     const hourMs = 3_600_000;
-    const currentHourStart = Math.floor(nowMs / hourMs) * hourMs;
-    const startHourMs = currentHourStart - (hoursCount - 1) * hourMs;
+    const firstHourStart = Math.floor(windowStartMs / hourMs) * hourMs;
+    const clampedEnd = Math.min(windowEndMs, nowMs);
+    const lastHourStart = Math.floor(Math.max(firstHourStart, clampedEnd) / hourMs) * hourMs;
+    const hoursCount = Math.min(
+      24 * 365,
+      Math.max(1, Math.floor((lastHourStart - firstHourStart) / hourMs) + 1)
+    );
 
     let fleetOperational = 0;
     let fleetOccupiedNow = 0;
@@ -1084,11 +1511,18 @@ export class ChargingStatsStore {
       if (ooo > 0 || p.status === 'out_of_order') fleetOutageLocationsNow += 1;
     }
 
-    // Group persisted real events by UTC hour key
+    // Load events from firstHourStart up to nowMs so backward reconstruction anchors cleanly even for past weeks
+    const eventsToNow = this.getEventsInRange(firstHourStart, nowMs + 60_000);
     const eventsByHour = new Map<string, { plugIns: number; unplugs: number; netDelta: number }>();
-    for (const ev of this.state.events) {
-      if (ev.tsMs < startHourMs || ev.tsMs > nowMs + 60_000) continue;
+    let netDeltaAfterWindow = 0;
+
+    for (const ev of eventsToNow) {
       if (validIds.size > 0 && !validIds.has(ev.stationId)) continue;
+      const signed = ev.type === 'plug_in' ? ev.delta : -ev.delta;
+      if (ev.tsMs > lastHourStart + hourMs - 1) {
+        netDeltaAfterWindow += signed;
+        continue;
+      }
       const { key } = formatHourKey(new Date(ev.tsMs));
       let entry = eventsByHour.get(key);
       if (!entry) {
@@ -1104,18 +1538,32 @@ export class ChargingStatsStore {
       }
     }
 
-    // Walk backwards from current live occupancy to reconstruct earlier hours where no live poll existed
     const hourTimestamps: number[] = [];
     for (let i = 0; i < hoursCount; i++) {
-      hourTimestamps.push(startHourMs + i * hourMs);
+      hourTimestamps.push(firstHourStart + i * hourMs);
     }
 
-    const reconstructedClose = new Array<number>(hoursCount).fill(fleetOccupiedNow);
-    const reconstructedOpen = new Array<number>(hoursCount).fill(fleetOccupiedNow);
+    // Anchor end occupancy from the last recorded live bucket if window is historical, otherwise walk back from live
+    const lastBucketKey = formatHourKey(new Date(lastHourStart)).key;
+    const lastPolled = this.state.hourly[lastBucketKey];
+    let runningClose =
+      lastPolled && lastPolled.samples > 0
+        ? Math.round(lastPolled.occupiedConnectorsSum / lastPolled.samples)
+        : Math.max(0, Math.min(fleetOperational, fleetOccupiedNow - netDeltaAfterWindow));
 
-    let runningClose = fleetOccupiedNow;
+    const reconstructedClose = new Array<number>(hoursCount).fill(runningClose);
+    const reconstructedOpen = new Array<number>(hoursCount).fill(runningClose);
+
     for (let i = hoursCount - 1; i >= 0; i--) {
       const { key } = formatHourKey(new Date(hourTimestamps[i]));
+      const polled = this.state.hourly[key];
+      if (polled && polled.samples > 0) {
+        const polledAvg = Math.round(polled.occupiedConnectorsSum / polled.samples);
+        reconstructedClose[i] = polledAvg;
+        reconstructedOpen[i] = polledAvg;
+        runningClose = polledAvg;
+        continue;
+      }
       const evStats = eventsByHour.get(key);
       const net = evStats ? evStats.netDelta : 0;
       const openVal = Math.max(0, Math.min(fleetOperational, runningClose - net));
@@ -1137,8 +1585,12 @@ export class ChargingStatsStore {
         const avgPct = round1(polled.occupancyPctSum / polled.samples);
         const openPct = round1(polled.openOccupancyPct ?? avgPct);
         const closePct = round1(polled.closeOccupancyPct ?? avgPct);
-        const highPct = round1(Math.max(polled.highOccupancyPct ?? avgPct, openPct, closePct, avgPct));
-        const lowPct = round1(Math.min(polled.lowOccupancyPct ?? avgPct, openPct, closePct, avgPct));
+        const highPct = round1(
+          Math.max(polled.highOccupancyPct ?? avgPct, openPct, closePct, avgPct)
+        );
+        const lowPct = round1(
+          Math.min(polled.lowOccupancyPct ?? avgPct, openPct, closePct, avgPct)
+        );
 
         points.push({
           hour_iso: iso,
@@ -1164,7 +1616,10 @@ export class ChargingStatsStore {
         const openPct = fleetOperational > 0 ? round1((openOcc / fleetOperational) * 100) : 0;
         const closePct = fleetOperational > 0 ? round1((closeOcc / fleetOperational) * 100) : 0;
         const avgPct = fleetOperational > 0 ? round1((avgOcc / fleetOperational) * 100) : 0;
-        const peakOcc = Math.min(fleetOperational, Math.max(openOcc, closeOcc) + Math.min(plugIns, 3));
+        const peakOcc = Math.min(
+          fleetOperational,
+          Math.max(openOcc, closeOcc) + Math.min(plugIns, 3)
+        );
         const troughOcc = Math.max(0, Math.min(openOcc, closeOcc) - Math.min(unplugs, 3));
         const highPct = fleetOperational > 0 ? round1((peakOcc / fleetOperational) * 100) : avgPct;
         const lowPct = fleetOperational > 0 ? round1((troughOcc / fleetOperational) * 100) : avgPct;
@@ -1192,23 +1647,129 @@ export class ChargingStatsStore {
     return points;
   }
 
+  public getHourlyArchive(
+    gm1708Features: Array<NdwGeoJsonFeature<NdwChargingProperties>>,
+    options: HourlyArchiveQueryOptions,
+    nowMs = Date.now()
+  ): ChargingHourlyArchiveResponse {
+    const hourMs = 3_600_000;
+    const currentHourStart = Math.floor(nowMs / hourMs) * hourMs;
+
+    if (options.mode === 'week' && options.weekKey && ISO_WEEK_RE.test(options.weekKey)) {
+      const bounds = parseIsoWeekKeyToBoundsMs(options.weekKey);
+      if (bounds) {
+        const endMs = Math.min(bounds.endMs - 1, nowMs);
+        const startMs = Math.min(bounds.startMs, endMs);
+        return {
+          municipality: 'GM1708',
+          mode: 'week',
+          week_key: bounds.weekKey,
+          period_label: bounds.label,
+          generated_at: new Date(nowMs).toISOString(),
+          points: this.buildHourlyTrendSeriesWindow(gm1708Features, startMs, endMs, nowMs),
+        };
+      }
+    }
+
+    if (options.mode === 'all') {
+      const archive = this.getArchiveSummary(nowMs);
+      const hourlyKeys = Object.keys(this.state.hourly).sort();
+      const firstHourlyMs =
+        hourlyKeys.length > 0 ? Date.parse(this.state.hourly[hourlyKeys[0]].hourIso) : NaN;
+      const earliestEventMs = archive.earliest_event_iso ? Date.parse(archive.earliest_event_iso) : NaN;
+      const candidates = [firstHourlyMs, earliestEventMs].filter((v) => Number.isFinite(v));
+      const startMs =
+        candidates.length > 0 ? Math.min(...candidates) : currentHourStart - 167 * hourMs;
+      return {
+        municipality: 'GM1708',
+        mode: 'all',
+        week_key: null,
+        period_label: `Alle opgenomen historie (sinds ${formatNlDayLabel(startMs)})`,
+        generated_at: new Date(nowMs).toISOString(),
+        points: this.buildHourlyTrendSeriesWindow(gm1708Features, startMs, nowMs, nowMs),
+      };
+    }
+
+    if (options.mode === '7d') {
+      return {
+        municipality: 'GM1708',
+        mode: '7d',
+        week_key: null,
+        period_label: 'Afgelopen 7 dagen',
+        generated_at: new Date(nowMs).toISOString(),
+        points: this.buildHourlyTrendSeriesWindow(
+          gm1708Features,
+          currentHourStart - 167 * hourMs,
+          nowMs,
+          nowMs
+        ),
+      };
+    }
+
+    return {
+      municipality: 'GM1708',
+      mode: '24h',
+      week_key: null,
+      period_label: 'Afgelopen 24 uur',
+      generated_at: new Date(nowMs).toISOString(),
+      points: this.buildHourlyTrendSeriesWindow(
+        gm1708Features,
+        currentHourStart - 23 * hourMs,
+        nowMs,
+        nowMs
+      ),
+    };
+  }
+
   /**
-   * Computes a playable Day (24h) or Week (7d) timeline for GM1708 charging stations:
-   * - Consistent per-station baseline occupancy at window_start_ms
-   * - Chronologically sorted plug_in / unplug events with exact prev_occupied -> new_occupied counts
-   * - Bucketed occupancy & plug-in/unplug histogram
-   * - Peak plug-in, peak unplug, peak occupancy, and 24-hour profile
+   * Computes a playable Day (24h or specific calendar day) or Week (7d or specific historical ISO week)
+   * timeline for GM1708 charging stations from the persistent multi-week log archive.
    */
   public computeTimeline(
     gm1708Features: Array<NdwGeoJsonFeature<NdwChargingProperties>>,
-    range: ChargingTimelineRange,
+    options: TimelineQueryOptions | ChargingTimelineRange,
     nowMs = Date.now()
   ): ChargingTimelineResponse {
-    const windowDurationMs = range === 'week' ? 7 * 24 * 3_600_000 : 24 * 3_600_000;
-    const windowEndMs = nowMs;
-    const windowStartMs = windowEndMs - windowDurationMs;
+    const opts: TimelineQueryOptions =
+      typeof options === 'string' ? { range: options } : options;
 
-    // Index current live GM1708 stations
+    let effectiveRange: ChargingTimelineRange = opts.range === 'week' ? 'week' : 'day';
+    let selectedWeek: string | null = null;
+    let selectedDay: string | null = null;
+    let windowStartMs: number;
+    let windowEndMs: number;
+    let periodLabel: string;
+
+    const weekBounds =
+      opts.weekKey && ISO_WEEK_RE.test(opts.weekKey)
+        ? parseIsoWeekKeyToBoundsMs(opts.weekKey)
+        : null;
+    const dayBounds =
+      opts.dayKey && ISO_DAY_RE.test(opts.dayKey) ? parseDayKeyToBoundsMs(opts.dayKey) : null;
+
+    if (effectiveRange === 'week' && weekBounds) {
+      selectedWeek = weekBounds.weekKey;
+      windowStartMs = weekBounds.startMs;
+      windowEndMs = Math.min(weekBounds.endMs, nowMs);
+      if (windowEndMs <= windowStartMs) {
+        windowEndMs = weekBounds.endMs;
+      }
+      periodLabel = weekBounds.label;
+    } else if (effectiveRange === 'day' && dayBounds) {
+      selectedDay = dayBounds.dayKey;
+      windowStartMs = dayBounds.startMs;
+      windowEndMs = Math.min(dayBounds.endMs, nowMs);
+      if (windowEndMs <= windowStartMs) {
+        windowEndMs = dayBounds.endMs;
+      }
+      periodLabel = dayBounds.label;
+    } else {
+      const windowDurationMs = effectiveRange === 'week' ? 7 * 24 * 3_600_000 : 24 * 3_600_000;
+      windowEndMs = nowMs;
+      windowStartMs = windowEndMs - windowDurationMs;
+      periodLabel = effectiveRange === 'week' ? 'Afgelopen 7 dagen (live)' : 'Afgelopen 24 uur (live)';
+    }
+
     const stationMeta = new Map<
       string,
       {
@@ -1233,40 +1794,57 @@ export class ChargingStatsStore {
       stationMeta.set(p.id, { feature: feat, total, operational, liveOccupied });
     }
 
-    // Collect persisted events within [windowStartMs, windowEndMs] for known GM1708 stations
-    const rawWindowEvents = this.state.events
-      .filter(
-        (ev) =>
-          ev.tsMs >= windowStartMs &&
-          ev.tsMs <= windowEndMs &&
-          stationMeta.has(ev.stationId)
-      )
-      .sort((a, b) => a.tsMs - b.tsMs);
+    // Load all archived events from windowStartMs through nowMs so historical baseline reconstruction is accurate
+    const eventsFromStartToNow = this.getEventsInRange(windowStartMs, Math.max(windowEndMs, nowMs));
 
-    // Group events by station to compute physically consistent baseline_occupied & prev/new counts
-    const eventsByStation = new Map<string, PersistedChargingEvent[]>();
-    for (const ev of rawWindowEvents) {
-      let arr = eventsByStation.get(ev.stationId);
-      if (!arr) {
-        arr = [];
-        eventsByStation.set(ev.stationId, arr);
+    const windowEventsByStation = new Map<string, PersistedChargingEvent[]>();
+    const postWindowEventsByStation = new Map<string, PersistedChargingEvent[]>();
+
+    for (const ev of eventsFromStartToNow) {
+      if (!stationMeta.has(ev.stationId)) continue;
+      if (ev.tsMs <= windowEndMs) {
+        let arr = windowEventsByStation.get(ev.stationId);
+        if (!arr) {
+          arr = [];
+          windowEventsByStation.set(ev.stationId, arr);
+        }
+        arr.push(ev);
+      } else {
+        let arr = postWindowEventsByStation.get(ev.stationId);
+        if (!arr) {
+          arr = [];
+          postWindowEventsByStation.set(ev.stationId, arr);
+        }
+        arr.push(ev);
       }
-      arr.push(ev);
     }
 
     const baselineOccupied: Record<string, number> = {};
     const consistentEvents: ChargingOccupancyEvent[] = [];
 
     for (const [stationId, meta] of stationMeta.entries()) {
-      const stEvents = eventsByStation.get(stationId) || [];
+      const stEvents = windowEventsByStation.get(stationId) || [];
+      const postEvents = postWindowEventsByStation.get(stationId) || [];
+      const maxCap = Math.max(1, meta.operational || meta.total);
+
+      // Walk backwards from liveOccupied across post-window events to reach windowEndMs
+      let occAtEnd = meta.liveOccupied;
+      for (let i = postEvents.length - 1; i >= 0; i--) {
+        const ev = postEvents[i];
+        if (ev.type === 'plug_in') {
+          occAtEnd = Math.max(0, occAtEnd - ev.delta);
+        } else {
+          occAtEnd = Math.min(maxCap, occAtEnd + ev.delta);
+        }
+      }
+
       if (stEvents.length === 0) {
-        baselineOccupied[stationId] = meta.liveOccupied;
+        baselineOccupied[stationId] = occAtEnd;
         continue;
       }
 
-      // Walk backwards from liveOccupied to determine starting occupied count at windowStartMs
-      let occBack = meta.liveOccupied;
-      const maxCap = Math.max(1, meta.operational || meta.total);
+      // Walk backwards across window events to reach windowStartMs
+      let occBack = occAtEnd;
       for (let i = stEvents.length - 1; i >= 0; i--) {
         const ev = stEvents[i];
         if (ev.type === 'plug_in') {
@@ -1277,7 +1855,6 @@ export class ChargingStatsStore {
       }
       baselineOccupied[stationId] = occBack;
 
-      // Walk forward to stamp exact prev_occupied -> new_occupied on each event
       let occFwd = occBack;
       const p = meta.feature.properties;
       const [lon, lat] = meta.feature.geometry.coordinates;
@@ -1288,7 +1865,6 @@ export class ChargingStatsStore {
         if (ev.type === 'plug_in') {
           next = Math.min(maxCap, prev + ev.delta);
           if (next === prev && maxCap > 0) {
-            // If already at cap from noisy OCPI ordering, still show a valid 1-slot plug-in transition
             next = maxCap;
           }
         } else {
@@ -1307,18 +1883,19 @@ export class ChargingStatsStore {
           ts_ms: ev.tsMs,
           ts_iso: new Date(ev.tsMs).toISOString(),
           station_id: stationId,
-          address: p.address || p.name || 'Laadpaal',
-          city: p.city || 'Steenwijkerland',
-          operator_name: p.operator_name || 'Onbekende aanbieder',
-          is_fast_charger: Boolean(p.is_fast_charger),
-          max_power_kw: p.max_power_kw,
+          address: ev.address || p.address || p.name || 'Laadpaal',
+          city: ev.city || p.city || 'Steenwijkerland',
+          operator_name: ev.operatorName || p.operator_name || 'Onbekende aanbieder',
+          is_fast_charger:
+            typeof ev.isFastCharger === 'boolean' ? ev.isFastCharger : Boolean(p.is_fast_charger),
+          max_power_kw: ev.maxPowerKw !== undefined ? ev.maxPowerKw : p.max_power_kw,
           type: ev.type,
           delta: ev.delta,
           prev_occupied: effectivePrev,
           new_occupied: next,
           total_connectors: meta.total,
-          lon,
-          lat,
+          lon: typeof ev.lon === 'number' ? ev.lon : lon,
+          lat: typeof ev.lat === 'number' ? ev.lat : lat,
           source: ev.source,
         });
       }
@@ -1331,7 +1908,6 @@ export class ChargingStatsStore {
     let livePollEvents = 0;
     let ocpiStatusEvents = 0;
 
-    // 24-hour clock profile (0..23 in Europe/Amsterdam)
     const hourlyProfile = Array.from({ length: 24 }, (_, h) => ({
       hour: h,
       label: `${String(h).padStart(2, '0')}:00`,
@@ -1350,18 +1926,17 @@ export class ChargingStatsStore {
       else hourlyProfile[amsHour].unplugs += ev.delta;
     }
 
-    // Build buckets: 24 x 1-hour for 'day', 56 x 3-hour for 'week'
-    const bucketSizeMs = range === 'week' ? 3 * 3_600_000 : 3_600_000;
-    const bucketCount = range === 'week' ? 56 : 24;
+    const bucketSizeMs = effectiveRange === 'week' ? 3 * 3_600_000 : 3_600_000;
+    const spanMs = Math.max(bucketSizeMs, windowEndMs - windowStartMs);
+    const bucketCount = Math.max(1, Math.min(56, Math.ceil(spanMs / bucketSizeMs)));
     const buckets: ChargingTimelineBucket[] = [];
 
-    // Compute starting fleet occupancy at windowStartMs
     let runningFleetOcc = Object.values(baselineOccupied).reduce((a, b) => a + b, 0);
     let evIdx = 0;
 
     for (let i = 0; i < bucketCount; i++) {
       const bStart = windowStartMs + i * bucketSizeMs;
-      const bEnd = i === bucketCount - 1 ? windowEndMs : bStart + bucketSizeMs;
+      const bEnd = i === bucketCount - 1 ? windowEndMs : Math.min(windowEndMs, bStart + bucketSizeMs);
       let bPlugIns = 0;
       let bUnplugs = 0;
 
@@ -1374,7 +1949,21 @@ export class ChargingStatsStore {
         evIdx += 1;
       }
 
-      const occPct = totalOperational > 0 ? round1((runningFleetOcc / totalOperational) * 100) : 0;
+      // If we have real recorded hourly poll buckets inside [bStart, bEnd], use their real measured occupancy!
+      let polledOccSum = 0;
+      let polledSamples = 0;
+      for (let hTs = Math.floor(bStart / 3_600_000) * 3_600_000; hTs < bEnd; hTs += 3_600_000) {
+        const hKey = formatHourKey(new Date(hTs)).key;
+        const hb = this.state.hourly[hKey];
+        if (hb && hb.samples > 0) {
+          polledOccSum += hb.occupiedConnectorsSum;
+          polledSamples += hb.samples;
+        }
+      }
+      const displayOcc =
+        polledSamples > 0 ? Math.round(polledOccSum / polledSamples) : runningFleetOcc;
+      const occPct = totalOperational > 0 ? round1((displayOcc / totalOperational) * 100) : 0;
+
       const startTime = formatNlHourLabel(bStart);
       const endTime = formatNlHourLabel(bEnd);
       const dayLabel = formatNlDayLabel(bStart);
@@ -1382,17 +1971,20 @@ export class ChargingStatsStore {
       buckets.push({
         bucket_start_ms: bStart,
         bucket_end_ms: bEnd,
-        label: range === 'week' ? `${dayLabel} ${startTime}–${endTime}` : `${startTime}–${endTime}`,
-        short_label: range === 'week' ? `${dayLabel.slice(0, 2)} ${startTime.slice(0, 2)}u` : startTime,
+        label:
+          effectiveRange === 'week'
+            ? `${dayLabel} ${startTime}–${endTime}`
+            : `${startTime}–${endTime}`,
+        short_label:
+          effectiveRange === 'week' ? `${dayLabel.slice(0, 2)} ${startTime.slice(0, 2)}u` : startTime,
         plug_ins: bPlugIns,
         unplugs: bUnplugs,
         occupancy_pct: occPct,
-        occupied_connectors: runningFleetOcc,
+        occupied_connectors: displayOcc,
         total_operational: totalOperational,
       });
     }
 
-    // Identify peaks
     let peakPlugIn: ChargingTimelinePeak | null = null;
     let peakUnplug: ChargingTimelinePeak | null = null;
     let peakOccupancy: ChargingTimelinePeak | null = null;
@@ -1432,7 +2024,10 @@ export class ChargingStatsStore {
 
     return {
       municipality: 'GM1708',
-      range,
+      range: effectiveRange,
+      selected_week: selectedWeek,
+      selected_day: selectedDay,
+      period_label: periodLabel,
       generated_at: new Date(nowMs).toISOString(),
       window_start_ms: windowStartMs,
       window_end_ms: windowEndMs,
@@ -1452,47 +2047,356 @@ export class ChargingStatsStore {
         peak_occupancy: peakOccupancy,
         hourly_profile: hourlyProfile,
       },
+      archive: this.getArchiveSummary(nowMs),
     };
   }
 
-  public exportCsv(
-    gm1708Features: Array<NdwGeoJsonFeature<NdwChargingProperties>>
-  ): { filename: string; content: string } {
-    const analytics = this.computeAnalytics(gm1708Features);
+  private resolveExportWindow(
+    filters: ChargingExportFilters,
+    nowMs: number
+  ): { startMs: number; endMs: number; periodSlug: string; periodLabel: string } {
+    const period = filters.period || 'all';
+
+    if (period === 'week' && filters.week && ISO_WEEK_RE.test(filters.week)) {
+      const wb = parseIsoWeekKeyToBoundsMs(filters.week);
+      if (wb) {
+        return {
+          startMs: wb.startMs,
+          endMs: Math.min(wb.endMs, nowMs),
+          periodSlug: wb.weekKey.toLowerCase(),
+          periodLabel: wb.label,
+        };
+      }
+    }
+
+    if (period === 'day' && filters.day && ISO_DAY_RE.test(filters.day)) {
+      const db = parseDayKeyToBoundsMs(filters.day);
+      if (db) {
+        return {
+          startMs: db.startMs,
+          endMs: Math.min(db.endMs, nowMs),
+          periodSlug: db.dayKey,
+          periodLabel: db.label,
+        };
+      }
+    }
+
+    if (period === '24h') {
+      return {
+        startMs: nowMs - 24 * 3_600_000,
+        endMs: nowMs,
+        periodSlug: '24u',
+        periodLabel: 'Afgelopen 24 uur',
+      };
+    }
+
+    if (period === '7d' || period === 'week') {
+      return {
+        startMs: nowMs - 7 * 24 * 3_600_000,
+        endMs: nowMs,
+        periodSlug: '7d',
+        periodLabel: 'Afgelopen 7 dagen',
+      };
+    }
+
+    if (period === 'day') {
+      return {
+        startMs: nowMs - 24 * 3_600_000,
+        endMs: nowMs,
+        periodSlug: '24u',
+        periodLabel: 'Afgelopen 24 uur',
+      };
+    }
+
+    if (period === 'range') {
+      const fromBounds =
+        filters.from && ISO_DAY_RE.test(filters.from) ? parseDayKeyToBoundsMs(filters.from) : null;
+      const toBounds =
+        filters.to && ISO_DAY_RE.test(filters.to) ? parseDayKeyToBoundsMs(filters.to) : null;
+      const startMs = fromBounds ? fromBounds.startMs : 0;
+      const endMs = toBounds ? Math.min(toBounds.endMs, nowMs) : nowMs;
+      const slug = `${fromBounds ? fromBounds.dayKey : 'start'}_tot_${toBounds ? toBounds.dayKey : new Date(nowMs).toISOString().slice(0, 10)}`;
+      return {
+        startMs,
+        endMs: Math.max(startMs, endMs),
+        periodSlug: slug,
+        periodLabel: `${fromBounds ? fromBounds.dayKey : 'start'} t/m ${toBounds ? toBounds.dayKey : 'nu'}`,
+      };
+    }
+
+    return {
+      startMs: 0,
+      endMs: nowMs,
+      periodSlug: 'compleet',
+      periodLabel: 'Complete opgenomen logging',
+    };
+  }
+
+  private getFilteredEventsForExport(
+    gm1708Features: Array<NdwGeoJsonFeature<NdwChargingProperties>>,
+    filters: ChargingExportFilters,
+    startMs: number,
+    endMs: number
+  ): ChargingOccupancyEvent[] {
+    const featureById = new Map<string, NdwGeoJsonFeature<NdwChargingProperties>>();
+    for (const f of gm1708Features) {
+      featureById.set(f.properties.id, f);
+    }
+
+    const rawEvents = this.getEventsInRange(startMs, endMs);
+    const opFilterLower = filters.operator ? filters.operator.trim().toLowerCase() : null;
+    const powerFilter = filters.power || 'all';
+    const eventTypeFilter = filters.eventType || 'all';
+    const sourceFilter = filters.source || 'all';
+
+    const result: ChargingOccupancyEvent[] = [];
+    for (const ev of rawEvents) {
+      if (eventTypeFilter !== 'all' && ev.type !== eventTypeFilter) continue;
+      if (sourceFilter !== 'all' && ev.source !== sourceFilter) continue;
+
+      const feat = featureById.get(ev.stationId);
+      const p = feat?.properties;
+
+      const address = ev.address || p?.address || p?.name || 'Laadpaal';
+      const city = ev.city || p?.city || 'Steenwijkerland';
+      const operatorName = ev.operatorName || p?.operator_name || 'Onbekende aanbieder';
+      const isFast =
+        typeof ev.isFastCharger === 'boolean' ? ev.isFastCharger : Boolean(p?.is_fast_charger);
+      const maxPowerKw = ev.maxPowerKw !== undefined ? ev.maxPowerKw : (p?.max_power_kw ?? null);
+      const lon = typeof ev.lon === 'number' ? ev.lon : (feat?.geometry.coordinates[0] ?? 0);
+      const lat = typeof ev.lat === 'number' ? ev.lat : (feat?.geometry.coordinates[1] ?? 0);
+
+      if (powerFilter === 'fast' && !isFast) continue;
+      if (powerFilter === 'regular' && isFast) continue;
+      if (opFilterLower && operatorName.toLowerCase() !== opFilterLower) continue;
+
+      result.push({
+        id: ev.id,
+        ts_ms: ev.tsMs,
+        ts_iso: new Date(ev.tsMs).toISOString(),
+        station_id: ev.stationId,
+        address,
+        city,
+        operator_name: operatorName,
+        is_fast_charger: isFast,
+        max_power_kw: maxPowerKw,
+        type: ev.type,
+        delta: ev.delta,
+        prev_occupied: ev.prevOccupied,
+        new_occupied: ev.newOccupied,
+        total_connectors: ev.totalConnectors || p?.total_connectors || 0,
+        lon,
+        lat,
+        source: ev.source,
+      });
+    }
+
+    return result;
+  }
+
+  private getFilteredHourlyLogForExport(startMs: number, endMs: number): Array<{
+    hour_iso: string;
+    ts_ms: number;
+    week_key: string;
+    day_key: string;
+    samples: number;
+    avg_occupancy_pct: number;
+    open_occupancy_pct: number;
+    high_occupancy_pct: number;
+    low_occupancy_pct: number;
+    close_occupancy_pct: number;
+    avg_occupied_connectors: number;
+    avg_outage_locations: number;
+    plug_ins: number;
+    unplugs: number;
+  }> {
+    const rows: Array<{
+      hour_iso: string;
+      ts_ms: number;
+      week_key: string;
+      day_key: string;
+      samples: number;
+      avg_occupancy_pct: number;
+      open_occupancy_pct: number;
+      high_occupancy_pct: number;
+      low_occupancy_pct: number;
+      close_occupancy_pct: number;
+      avg_occupied_connectors: number;
+      avg_outage_locations: number;
+      plug_ins: number;
+      unplugs: number;
+    }> = [];
+
+    const sortedKeys = Object.keys(this.state.hourly).sort();
+    for (const k of sortedKeys) {
+      const b = this.state.hourly[k];
+      const ts = Date.parse(b.hourIso);
+      if (!Number.isFinite(ts)) continue;
+      if (ts < startMs || ts > endMs) continue;
+      if (b.samples <= 0) continue;
+
+      const avgPct = round1(b.occupancyPctSum / b.samples);
+      const openPct = round1(b.openOccupancyPct ?? avgPct);
+      const closePct = round1(b.closeOccupancyPct ?? avgPct);
+      const highPct = round1(Math.max(b.highOccupancyPct ?? avgPct, openPct, closePct, avgPct));
+      const lowPct = round1(Math.min(b.lowOccupancyPct ?? avgPct, openPct, closePct, avgPct));
+
+      rows.push({
+        hour_iso: b.hourIso,
+        ts_ms: ts,
+        week_key: getAmsterdamIsoWeekKey(ts),
+        day_key: getAmsterdamDayKey(ts),
+        samples: b.samples,
+        avg_occupancy_pct: avgPct,
+        open_occupancy_pct: openPct,
+        high_occupancy_pct: highPct,
+        low_occupancy_pct: lowPct,
+        close_occupancy_pct: closePct,
+        avg_occupied_connectors: round1(b.occupiedConnectorsSum / b.samples),
+        avg_outage_locations: round1(b.outageLocationsSum / b.samples),
+        plug_ins: b.plugIns ?? 0,
+        unplugs: b.unplugs ?? 0,
+      });
+    }
+
+    return rows;
+  }
+
+  private filterStationsForExport(
+    gm1708Features: Array<NdwGeoJsonFeature<NdwChargingProperties>>,
+    filters: ChargingExportFilters
+  ): Array<NdwGeoJsonFeature<NdwChargingProperties>> {
+    const powerFilter = filters.power || 'all';
+    const opFilterLower = filters.operator ? filters.operator.trim().toLowerCase() : null;
+    return gm1708Features.filter((f) => {
+      const p = f.properties;
+      if (powerFilter === 'fast' && !p.is_fast_charger) return false;
+      if (powerFilter === 'regular' && p.is_fast_charger) return false;
+      if (opFilterLower && (p.operator_name || '').toLowerCase() !== opFilterLower) return false;
+      return true;
+    });
+  }
+
+  private buildExportFilename(
+    ext: 'csv' | 'json',
+    dataset: string,
+    periodSlug: string,
+    filters: ChargingExportFilters
+  ): string {
     const stamp = new Date().toISOString().slice(0, 10);
+    const parts = ['brandstof-gm1708', dataset, periodSlug];
+    if (filters.power && filters.power !== 'all') parts.push(filters.power);
+    if (filters.eventType && filters.eventType !== 'all') parts.push(filters.eventType);
+    if (filters.operator) {
+      const slug = slugifyFilenamePart(filters.operator);
+      if (slug) parts.push(slug);
+    }
+    if (periodSlug === 'compleet' || periodSlug === '24u' || periodSlug === '7d') {
+      parts.push(stamp);
+    }
+    return `${parts.join('-')}.${ext}`;
+  }
+
+  public exportCsv(
+    gm1708Features: Array<NdwGeoJsonFeature<NdwChargingProperties>>,
+    rawFilters?: Partial<ChargingExportFilters>,
+    nowMs = Date.now()
+  ): { filename: string; content: string } {
+    const filters: ChargingExportFilters = {
+      dataset: rawFilters?.dataset || 'logs',
+      period: rawFilters?.period || 'all',
+      week: rawFilters?.week || null,
+      day: rawFilters?.day || null,
+      from: rawFilters?.from || null,
+      to: rawFilters?.to || null,
+      eventType: rawFilters?.eventType || 'all',
+      power: rawFilters?.power || 'all',
+      operator: rawFilters?.operator || null,
+      source: rawFilters?.source || 'all',
+    };
+
     const esc = (v: unknown) => {
       const s = v === null || v === undefined ? '' : String(v);
       return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
 
-    const header = [
-      'id',
-      'naam',
-      'adres',
-      'plaats',
-      'postcode',
-      'aanbieder',
-      'type',
-      'max_vermogen_kw',
-      'laadpunten_totaal',
-      'beschikbaar',
-      'bezet',
-      'storing_evses',
-      'heeft_storing',
-      'status',
-      'tarief_eur_kwh',
-      'starttarief_eur',
-      'bezetting_pct',
-      'gem_bezettingstijd_min',
-      'sessies_gemeten',
-      'lat',
-      'lon',
-    ].join(';');
+    const { startMs, endMs, periodSlug } = this.resolveExportWindow(filters, nowMs);
 
-    const rows = analytics.tariffs.all_by_price
-      .concat(
-        gm1708Features
-          .filter((f) => typeof f.properties.energy_eur_kwh !== 'number')
+    if (filters.dataset === 'hourly') {
+      const hourlyRows = this.getFilteredHourlyLogForExport(startMs, endMs);
+      const header = [
+        'uur_iso',
+        'tijdstip_nl',
+        'week',
+        'dag',
+        'samples',
+        'bezetting_gem_pct',
+        'bezetting_open_pct',
+        'bezetting_hoog_pct',
+        'bezetting_laag_pct',
+        'bezetting_slot_pct',
+        'gem_bezette_laadpunten',
+        'gem_storing_locaties',
+        'aansluitingen',
+        'afkoppelingen',
+      ].join(';');
+
+      const lines = hourlyRows.map((r) =>
+        [
+          esc(r.hour_iso),
+          esc(formatNlDateTimeFull(r.ts_ms)),
+          esc(r.week_key),
+          esc(r.day_key),
+          esc(r.samples),
+          esc(r.avg_occupancy_pct),
+          esc(r.open_occupancy_pct),
+          esc(r.high_occupancy_pct),
+          esc(r.low_occupancy_pct),
+          esc(r.close_occupancy_pct),
+          esc(r.avg_occupied_connectors),
+          esc(r.avg_outage_locations),
+          esc(r.plug_ins),
+          esc(r.unplugs),
+        ].join(';')
+      );
+
+      return {
+        filename: this.buildExportFilename('csv', 'uurlijks-log', periodSlug, filters),
+        content: '\uFEFF' + [header, ...lines].join('\r\n'),
+      };
+    }
+
+    if (filters.dataset === 'stations') {
+      const filteredFeatures = this.filterStationsForExport(gm1708Features, filters);
+      const analytics = this.computeAnalytics(filteredFeatures, nowMs);
+      const header = [
+        'id',
+        'naam',
+        'adres',
+        'plaats',
+        'postcode',
+        'aanbieder',
+        'type',
+        'max_vermogen_kw',
+        'laadpunten_totaal',
+        'beschikbaar',
+        'bezet',
+        'storing_evses',
+        'heeft_storing',
+        'status',
+        'tarief_eur_kwh',
+        'starttarief_eur',
+        'bezetting_pct',
+        'gem_bezettingstijd_min',
+        'sessies_gemeten',
+        'lat',
+        'lon',
+      ].join(';');
+
+      const pricedIds = new Set(analytics.tariffs.all_by_price.map((s) => s.id));
+      const allStations = analytics.tariffs.all_by_price.concat(
+        filteredFeatures
+          .filter((f) => !pricedIds.has(f.properties.id))
           .map((f): ChargingStationSummary => ({
             id: f.properties.id,
             name: f.properties.name,
@@ -1521,8 +2425,9 @@ export class ChargingStatsStore {
             lat: f.geometry.coordinates[1],
             lon: f.geometry.coordinates[0],
           }))
-      )
-      .map((s) =>
+      );
+
+      const rows = allStations.map((s) =>
         [
           esc(s.id),
           esc(s.name),
@@ -1548,19 +2453,182 @@ export class ChargingStatsStore {
         ].join(';')
       );
 
+      return {
+        filename: this.buildExportFilename('csv', 'laadpalen', periodSlug, filters),
+        content: '\uFEFF' + [header, ...rows].join('\r\n'),
+      };
+    }
+
+    // Default ('logs' or 'complete'): complete filtered charging event log
+    const events = this.getFilteredEventsForExport(gm1708Features, filters, startMs, endMs);
+    const header = [
+      'tijdstip_iso',
+      'tijdstip_nl',
+      'week',
+      'dag',
+      'event_id',
+      'station_id',
+      'adres',
+      'plaats',
+      'aanbieder',
+      'type_laadpaal',
+      'max_vermogen_kw',
+      'actie',
+      'delta',
+      'bezet_voor',
+      'bezet_na',
+      'totaal_laadpunten',
+      'bron',
+      'lat',
+      'lon',
+    ].join(';');
+
+    const rows = events.map((ev) =>
+      [
+        esc(ev.ts_iso),
+        esc(formatNlDateTimeFull(ev.ts_ms)),
+        esc(getAmsterdamIsoWeekKey(ev.ts_ms)),
+        esc(getAmsterdamDayKey(ev.ts_ms)),
+        esc(ev.id),
+        esc(ev.station_id),
+        esc(ev.address),
+        esc(ev.city),
+        esc(ev.operator_name),
+        esc(ev.is_fast_charger ? 'Snellader' : 'Regulier'),
+        esc(ev.max_power_kw ?? ''),
+        esc(ev.type === 'plug_in' ? 'aansluiten' : 'loskoppelen'),
+        esc(ev.delta),
+        esc(ev.prev_occupied),
+        esc(ev.new_occupied),
+        esc(ev.total_connectors),
+        esc(ev.source),
+        esc(ev.lat),
+        esc(ev.lon),
+      ].join(';')
+    );
+
     return {
-      filename: `brandstof-steenwijkerland-laadpalen-gm1708-${stamp}.csv`,
+      filename: this.buildExportFilename('csv', 'logging', periodSlug, filters),
       content: '\uFEFF' + [header, ...rows].join('\r\n'),
     };
   }
 
   public exportJson(
-    gm1708Features: Array<NdwGeoJsonFeature<NdwChargingProperties>>
-  ): { filename: string; payload: ChargingAnalyticsResponse } {
-    const stamp = new Date().toISOString().slice(0, 10);
+    gm1708Features: Array<NdwGeoJsonFeature<NdwChargingProperties>>,
+    rawFilters?: Partial<ChargingExportFilters>,
+    nowMs = Date.now()
+  ): { filename: string; payload: Record<string, any> } {
+    const filters: ChargingExportFilters = {
+      dataset: rawFilters?.dataset || 'complete',
+      period: rawFilters?.period || 'all',
+      week: rawFilters?.week || null,
+      day: rawFilters?.day || null,
+      from: rawFilters?.from || null,
+      to: rawFilters?.to || null,
+      eventType: rawFilters?.eventType || 'all',
+      power: rawFilters?.power || 'all',
+      operator: rawFilters?.operator || null,
+      source: rawFilters?.source || 'all',
+    };
+
+    const { startMs, endMs, periodSlug, periodLabel } = this.resolveExportWindow(filters, nowMs);
+    const archive = this.getArchiveSummary(nowMs);
+    const filteredFeatures = this.filterStationsForExport(gm1708Features, filters);
+
+    if (filters.dataset === 'stations') {
+      const analytics = this.computeAnalytics(filteredFeatures, nowMs);
+      return {
+        filename: this.buildExportFilename('json', 'laadpalen', periodSlug, filters),
+        payload: {
+          ...analytics,
+          exported_at: new Date(nowMs).toISOString(),
+          period_label: periodLabel,
+          filters,
+        },
+      };
+    }
+
+    if (filters.dataset === 'hourly') {
+      const hourlyLog = this.getFilteredHourlyLogForExport(startMs, endMs);
+      return {
+        filename: this.buildExportFilename('json', 'uurlijks-log', periodSlug, filters),
+        payload: {
+          municipality: 'GM1708',
+          exported_at: new Date(nowMs).toISOString(),
+          period_label: periodLabel,
+          window_start_iso: startMs > 0 ? new Date(startMs).toISOString() : archive.tracking_since,
+          window_end_iso: new Date(endMs).toISOString(),
+          filters,
+          total_hours: hourlyLog.length,
+          archive,
+          hourly_log: hourlyLog,
+        },
+      };
+    }
+
+    const events = this.getFilteredEventsForExport(gm1708Features, filters, startMs, endMs);
+    let totalPlugIns = 0;
+    let totalUnplugs = 0;
+    for (const ev of events) {
+      if (ev.type === 'plug_in') totalPlugIns += ev.delta;
+      else totalUnplugs += ev.delta;
+    }
+
+    if (filters.dataset === 'logs') {
+      return {
+        filename: this.buildExportFilename('json', 'logging', periodSlug, filters),
+        payload: {
+          municipality: 'GM1708',
+          exported_at: new Date(nowMs).toISOString(),
+          period_label: periodLabel,
+          window_start_iso: startMs > 0 ? new Date(startMs).toISOString() : archive.tracking_since,
+          window_end_iso: new Date(endMs).toISOString(),
+          filters,
+          totals: {
+            events_count: events.length,
+            plug_ins: totalPlugIns,
+            unplugs: totalUnplugs,
+          },
+          archive,
+          events_log: events,
+        },
+      };
+    }
+
+    // 'complete': full filtered log bundle (events + hourly + filtered analytics snapshot + archive)
+    const hourlyLog = this.getFilteredHourlyLogForExport(startMs, endMs);
+    const analytics = this.computeAnalytics(filteredFeatures, nowMs);
+
     return {
-      filename: `brandstof-steenwijkerland-laadpalen-gm1708-${stamp}.json`,
-      payload: this.computeAnalytics(gm1708Features),
+      filename: this.buildExportFilename('json', 'logging-compleet', periodSlug, filters),
+      payload: {
+        municipality: 'GM1708',
+        exported_at: new Date(nowMs).toISOString(),
+        period_label: periodLabel,
+        window_start_iso: startMs > 0 ? new Date(startMs).toISOString() : archive.tracking_since,
+        window_end_iso: new Date(endMs).toISOString(),
+        filters,
+        totals: {
+          events_count: events.length,
+          plug_ins: totalPlugIns,
+          unplugs: totalUnplugs,
+          hourly_buckets_count: hourlyLog.length,
+          stations_count: filteredFeatures.length,
+        },
+        archive,
+        analytics_summary: {
+          totals: analytics.totals,
+          occupancy_duration: analytics.occupancy_duration,
+          tariffs: {
+            stations_with_tariff: analytics.tariffs.stations_with_tariff,
+            avg_eur_kwh: analytics.tariffs.avg_eur_kwh,
+            median_eur_kwh: analytics.tariffs.median_eur_kwh,
+          },
+          operators: analytics.operators,
+        },
+        hourly_log: hourlyLog,
+        events_log: events,
+      },
     };
   }
 }

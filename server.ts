@@ -14,6 +14,15 @@ import {
   requireOslExportAuth,
   verifyOslAccessToken,
 } from './src/server/oslAuth';
+import { ISO_DAY_RE, ISO_WEEK_RE } from './src/server/timeArchiveHelpers';
+import type {
+  ChargingExportFilters,
+  ChargingPowerFilter,
+  ExportDatasetType,
+  ExportEventTypeFilter,
+  ExportPeriodType,
+  ExportSourceFilter,
+} from './src/types/ndw';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -136,17 +145,50 @@ async function startServer() {
     }
   });
 
-  // 4b. GM1708 Laadpalen Tijdlijn (per dag / per week) met aansluit- en afkoppelpieken
+  // 4b. GM1708 Laadpalen Tijdlijn (per dag / per week, inclusief historisch week- en dagarchief)
   app.get('/api/ndw/charging/timeline', (req, res) => {
     try {
       const rawRange = String(req.query.range || 'day').toLowerCase();
       const range = rawRange === 'week' ? 'week' : 'day';
+      const rawWeek = typeof req.query.week === 'string' ? req.query.week.trim() : '';
+      const rawDay = typeof req.query.day === 'string' ? req.query.day.trim() : '';
+      const weekKey = ISO_WEEK_RE.test(rawWeek) ? rawWeek : null;
+      const dayKey = ISO_DAY_RE.test(rawDay) ? rawDay : null;
       res.setHeader('Cache-Control', 'no-store');
-      return res.json(ndwWorker.getChargingTimeline(range));
+      return res.json(ndwWorker.getChargingTimeline({ range, weekKey, dayKey }));
     } catch (err: any) {
       return res
         .status(500)
         .json({ error: err?.message || 'Fout bij opbouwen GM1708 laadpalen-tijdlijn' });
+    }
+  });
+
+  // 4c. GM1708 Opbouwend Logging-archief overzicht (alle opgenomen weken & dagen)
+  app.get('/api/ndw/charging/archive', (_req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json(ndwWorker.getChargingArchive());
+    } catch (err: any) {
+      return res
+        .status(500)
+        .json({ error: err?.message || 'Fout bij ophalen laadpalen-logarchief' });
+    }
+  });
+
+  // 4d. GM1708 Uurlijks bezettingsverloop voor specifieke week of alle opgenomen historie
+  app.get('/api/ndw/charging/hourly', (req, res) => {
+    try {
+      const rawMode = String(req.query.mode || '24h').toLowerCase();
+      const mode: '24h' | '7d' | 'week' | 'all' =
+        rawMode === '7d' || rawMode === 'week' || rawMode === 'all' ? rawMode : '24h';
+      const rawWeek = typeof req.query.week === 'string' ? req.query.week.trim() : '';
+      const weekKey = ISO_WEEK_RE.test(rawWeek) ? rawWeek : null;
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json(ndwWorker.getChargingHourlyArchive({ mode, weekKey }));
+    } catch (err: any) {
+      return res
+        .status(500)
+        .json({ error: err?.message || 'Fout bij ophalen uurlijks bezettingsarchief' });
     }
   });
 
@@ -274,12 +316,72 @@ async function startServer() {
     });
   });
 
-  // 7. OSL SSO-beveiligde GM1708 Laadpalen dataset exports
-  app.get('/api/ndw/export.csv', requireOslExportAuth('export:csv'), (_req, res) => {
+  // Helper om export-queryparameters veilig te valideren
+  const parseExportFilters = (
+    query: express.Request['query'],
+    defaultDataset: ExportDatasetType
+  ): Partial<ChargingExportFilters> => {
+    const rawDataset = String(query.dataset || '').toLowerCase();
+    const dataset: ExportDatasetType =
+      rawDataset === 'logs' ||
+      rawDataset === 'hourly' ||
+      rawDataset === 'stations' ||
+      rawDataset === 'complete'
+        ? rawDataset
+        : defaultDataset;
+
+    const rawPeriod = String(query.period || '').toLowerCase();
+    const period: ExportPeriodType =
+      rawPeriod === 'all' ||
+      rawPeriod === 'week' ||
+      rawPeriod === 'day' ||
+      rawPeriod === '24h' ||
+      rawPeriod === '7d' ||
+      rawPeriod === 'range'
+        ? rawPeriod
+        : 'all';
+
+    const rawWeek = typeof query.week === 'string' ? query.week.trim() : '';
+    const rawDay = typeof query.day === 'string' ? query.day.trim() : '';
+    const rawFrom = typeof query.from === 'string' ? query.from.trim() : '';
+    const rawTo = typeof query.to === 'string' ? query.to.trim() : '';
+
+    const rawEventType = String(query.eventType || '').toLowerCase();
+    const eventType: ExportEventTypeFilter =
+      rawEventType === 'plug_in' || rawEventType === 'unplug' ? rawEventType : 'all';
+
+    const rawPower = String(query.power || '').toLowerCase();
+    const power: ChargingPowerFilter =
+      rawPower === 'regular' || rawPower === 'fast' ? rawPower : 'all';
+
+    const rawSource = String(query.source || '').toLowerCase();
+    const source: ExportSourceFilter =
+      rawSource === 'live_poll' || rawSource === 'ocpi_status' ? rawSource : 'all';
+
+    const rawOperator = typeof query.operator === 'string' ? query.operator.trim().slice(0, 120) : '';
+
+    return {
+      dataset,
+      period,
+      week: ISO_WEEK_RE.test(rawWeek) ? rawWeek : null,
+      day: ISO_DAY_RE.test(rawDay) ? rawDay : null,
+      from: ISO_DAY_RE.test(rawFrom) ? rawFrom : null,
+      to: ISO_DAY_RE.test(rawTo) ? rawTo : null,
+      eventType,
+      power,
+      operator: rawOperator || null,
+      source,
+    };
+  };
+
+  // 7. OSL SSO-beveiligde GM1708 Laadpalen & Logging dataset exports (met filtering)
+  app.get('/api/ndw/export.csv', requireOslExportAuth('export:csv'), (req, res) => {
     try {
-      const { filename, content } = ndwWorker.exportChargingCsv();
+      const filters = parseExportFilters(req.query, 'logs');
+      const { filename, content } = ndwWorker.exportChargingCsv(filters);
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'no-store');
       return res.send(content);
@@ -288,11 +390,13 @@ async function startServer() {
     }
   });
 
-  app.get('/api/ndw/export.json', requireOslExportAuth('export:json'), (_req, res) => {
+  app.get('/api/ndw/export.json', requireOslExportAuth('export:json'), (req, res) => {
     try {
-      const { filename, payload } = ndwWorker.exportChargingJson();
+      const filters = parseExportFilters(req.query, 'complete');
+      const { filename, payload } = ndwWorker.exportChargingJson(filters);
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'no-store');
       return res.send(JSON.stringify(payload, null, 2));

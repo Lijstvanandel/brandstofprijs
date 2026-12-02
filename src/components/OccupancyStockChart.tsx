@@ -2,25 +2,34 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
   Play,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { ChargingHourlyTrendPoint, ChargingTimelinePeaksSummary } from '../types/ndw';
+import {
+  ChargingHourlyArchiveResponse,
+  ChargingHourlyTrendPoint,
+  ChargingLogArchiveSummary,
+  ChargingTimelinePeaksSummary,
+} from '../types/ndw';
 
 interface OccupancyStockChartProps {
   trend24h: ChargingHourlyTrendPoint[];
   trend7d: ChargingHourlyTrendPoint[];
+  archive?: ChargingLogArchiveSummary;
   currentOccupancyPct: number;
   avgOccupancyPct: number;
   totalOperationalConnectors: number;
   trackingSince: string;
   observedPolls: number;
   peaks24h?: ChargingTimelinePeaksSummary;
-  onOpenTimeline?: (range: 'day' | 'week') => void;
+  onOpenTimeline?: (range: 'day' | 'week', weekKey?: string | null) => void;
 }
 
-type StockTimeframe = '24h' | '7d';
+type StockTimeframe = '24h' | '7d' | 'week' | 'all';
 
 function formatPctNl(v: number): string {
   return `${v.toFixed(1).replace('.', ',')}%`;
@@ -46,6 +55,7 @@ function formatShortTrackingDate(iso: string | null | undefined): string {
 export const OccupancyStockChart: React.FC<OccupancyStockChartProps> = ({
   trend24h,
   trend7d,
+  archive,
   currentOccupancyPct,
   avgOccupancyPct,
   totalOperationalConnectors,
@@ -55,10 +65,56 @@ export const OccupancyStockChart: React.FC<OccupancyStockChartProps> = ({
   onOpenTimeline,
 }) => {
   const [timeframe, setTimeframe] = useState<StockTimeframe>('24h');
+  const [selectedWeekKey, setSelectedWeekKey] = useState<string | null>(null);
+  const [archivedPoints, setArchivedPoints] = useState<ChargingHourlyTrendPoint[] | null>(null);
+  const [archivedLabel, setArchivedLabel] = useState<string | null>(null);
+  const [isLoadingArchive, setIsLoadingArchive] = useState<boolean>(false);
   const [showRangeBand, setShowRangeBand] = useState<boolean>(true);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [chartWidth, setChartWidth] = useState<number>(820);
+
+  const availableWeeks = archive?.weeks || [];
+
+  // Fetch historical week or full recorded archive when selected
+  useEffect(() => {
+    if (timeframe !== 'week' && timeframe !== 'all') {
+      setArchivedPoints(null);
+      setArchivedLabel(null);
+      setIsLoadingArchive(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingArchive(true);
+    const params = new URLSearchParams({ mode: timeframe });
+    if (timeframe === 'week' && selectedWeekKey) {
+      params.set('week', selectedWeekKey);
+    }
+
+    fetch(`/api/ndw/charging/hourly?${params.toString()}`, { cache: 'no-store' })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json() as Promise<ChargingHourlyArchiveResponse>;
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setArchivedPoints(data.points || []);
+        setArchivedLabel(data.period_label || null);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setArchivedPoints([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingArchive(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [timeframe, selectedWeekKey]);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -78,9 +134,36 @@ export const OccupancyStockChart: React.FC<OccupancyStockChartProps> = ({
   }, []);
 
   const series = useMemo(() => {
+    if (timeframe === 'week' || timeframe === 'all') {
+      return archivedPoints ?? [];
+    }
     const raw = timeframe === '7d' && trend7d.length > 0 ? trend7d : trend24h;
     return raw;
-  }, [timeframe, trend24h, trend7d]);
+  }, [timeframe, trend24h, trend7d, archivedPoints]);
+
+  const currentWeekIdx = useMemo(() => {
+    if (!selectedWeekKey) return -1;
+    return availableWeeks.findIndex((w) => w.week_key === selectedWeekKey);
+  }, [availableWeeks, selectedWeekKey]);
+
+  const handleSelectWeek = (wk: string) => {
+    setSelectedWeekKey(wk);
+    setTimeframe('week');
+    setHoverIdx(null);
+  };
+
+  const handleStepWeek = (direction: 'older' | 'newer') => {
+    if (availableWeeks.length === 0) return;
+    if (timeframe !== 'week' || currentWeekIdx === -1) {
+      handleSelectWeek(availableWeeks[0].week_key);
+      return;
+    }
+    // availableWeeks is sorted newest first (0 = newest)
+    const nextIdx = direction === 'older' ? currentWeekIdx + 1 : currentWeekIdx - 1;
+    if (nextIdx >= 0 && nextIdx < availableWeeks.length) {
+      handleSelectWeek(availableWeeks[nextIdx].week_key);
+    }
+  };
 
   const stats = useMemo(() => {
     if (series.length === 0) {
@@ -310,7 +393,14 @@ export const OccupancyStockChart: React.FC<OccupancyStockChartProps> = ({
               )}
               <span>{formatSignedPp(deltaPp)}</span>
               <span className="text-[#9bb0a4] font-normal">
-                t.o.v. start {timeframe === '24h' ? '24u' : '7d'}
+                t.o.v. start{' '}
+                {timeframe === '24h'
+                  ? '24u'
+                  : timeframe === '7d'
+                    ? '7d'
+                    : timeframe === 'week' && selectedWeekKey
+                      ? selectedWeekKey
+                      : 'archief'}
               </span>
             </span>
 
@@ -322,7 +412,11 @@ export const OccupancyStockChart: React.FC<OccupancyStockChartProps> = ({
                     {activePoint.day_label} {activePoint.label}
                   </strong>
                 ) : (
-                  <strong className="text-[#10b981]">Actueel ({activePoint.label})</strong>
+                  <strong className="text-[#10b981]">
+                    {timeframe === 'week' && archivedLabel
+                      ? archivedLabel
+                      : `Actueel (${activePoint.label})`}
+                  </strong>
                 )}{' '}
                 · {Math.round(activePoint.avg_occupied_connectors)}/{totalOperationalConnectors}{' '}
                 laadpunten bezet
@@ -338,7 +432,7 @@ export const OccupancyStockChart: React.FC<OccupancyStockChartProps> = ({
           </div>
         </div>
 
-        {/* Controls: 24U / 7D + Band toggle + Open Timeline */}
+        {/* Controls: 24U / 7D / ALLE + Week Navigator + Band toggle + Open Timeline */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <div className="inline-flex rounded-[4px] border border-[#1b3829] bg-[#060e0a] p-0.5">
             <button
@@ -369,7 +463,67 @@ export const OccupancyStockChart: React.FC<OccupancyStockChartProps> = ({
             >
               7D
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTimeframe('all');
+                setHoverIdx(null);
+              }}
+              className={`px-2.5 py-1 text-[11px] font-bold rounded-[3px] transition-colors cursor-pointer whitespace-nowrap ${
+                timeframe === 'all'
+                  ? 'bg-[#162f23] text-[#f59e0b]'
+                  : 'text-[#9bb0a4] hover:text-[#f5f6f4]'
+              }`}
+              title="Toon alle opgebouwde historie vanaf start logging"
+            >
+              ALLE
+            </button>
           </div>
+
+          {availableWeeks.length > 0 && (
+            <div className="inline-flex items-center rounded-[4px] border border-[#1b3829] bg-[#060e0a] h-[29px]">
+              <button
+                type="button"
+                onClick={() => handleStepWeek('older')}
+                disabled={timeframe === 'week' && currentWeekIdx >= availableWeeks.length - 1}
+                className="px-1.5 h-full text-[#9bb0a4] hover:text-[#f5f6f4] disabled:opacity-30 cursor-pointer"
+                title="Vorige opgenomen week"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <select
+                value={timeframe === 'week' && selectedWeekKey ? selectedWeekKey : ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val) handleSelectWeek(val);
+                  else {
+                    setTimeframe('7d');
+                    setHoverIdx(null);
+                  }
+                }}
+                aria-label="Kies opgenomen week"
+                className="bg-transparent text-[11px] font-mono font-semibold text-[#f5f6f4] px-1.5 h-full focus:outline-none cursor-pointer max-w-[175px]"
+              >
+                <option value="" className="bg-[#0b1a13] text-[#9bb0a4]">
+                  Kies week ({availableWeeks.length})...
+                </option>
+                {availableWeeks.map((w) => (
+                  <option key={w.week_key} value={w.week_key} className="bg-[#0b1a13] text-[#f5f6f4]">
+                    {w.short_label} · {w.events_count} ev.
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => handleStepWeek('newer')}
+                disabled={timeframe !== 'week' || currentWeekIdx <= 0}
+                className="px-1.5 h-full text-[#9bb0a4] hover:text-[#f5f6f4] disabled:opacity-30 cursor-pointer"
+                title="Volgende opgenomen week"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
 
           <button
             type="button"
@@ -386,7 +540,12 @@ export const OccupancyStockChart: React.FC<OccupancyStockChartProps> = ({
           {onOpenTimeline && (
             <button
               type="button"
-              onClick={() => onOpenTimeline(timeframe === '7d' ? 'week' : 'day')}
+              onClick={() =>
+                onOpenTimeline(
+                  timeframe === '24h' ? 'day' : 'week',
+                  timeframe === 'week' ? selectedWeekKey : null
+                )
+              }
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-[4px] bg-[#f59e0b] hover:bg-[#fbbf24] text-[#060e0a] transition-colors cursor-pointer whitespace-nowrap"
             >
               <Play className="w-3 h-3 fill-current" />
@@ -398,7 +557,12 @@ export const OccupancyStockChart: React.FC<OccupancyStockChartProps> = ({
 
       {/* Interactive SVG Stock Chart */}
       <div ref={wrapRef} className="relative px-2 pt-2 pb-1 bg-[#060e0a]/60 select-none">
-        {series.length === 0 ? (
+        {isLoadingArchive ? (
+          <div className="h-[240px] flex items-center justify-center gap-2 text-[12px] text-[#9bb0a4]">
+            <Loader2 className="w-4 h-4 animate-spin text-[#f59e0b]" />
+            <span>Historisch bezettingsverloop laden...</span>
+          </div>
+        ) : series.length === 0 ? (
           <div className="h-[240px] flex items-center justify-center text-[12px] text-[#9bb0a4]">
             Bezettingsverloop wordt opgebouwd uit live NDW OCPI-metingen...
           </div>

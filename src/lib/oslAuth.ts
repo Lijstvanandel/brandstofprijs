@@ -1,4 +1,5 @@
 import type { FeedMode, StatsPeriod } from '../types/radar';
+import type { ChargingExportFilters } from '../types/ndw';
 
 export const OSL_ISSUER = 'https://onafhankelijksteenwijkerland.nl';
 export const OSL_AUTHORIZE_URL = `${OSL_ISSUER}/authorize`;
@@ -22,6 +23,7 @@ export interface PendingDatasetExport {
 export interface PendingNdwExportAction {
   type: 'export';
   format: ExportFormat;
+  filters?: ChargingExportFilters;
 }
 
 export interface PendingHeelNlAction {

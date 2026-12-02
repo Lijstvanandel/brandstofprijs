@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ChargingExportFilters,
   ChargingStationSummary,
   ChargingTimelineRange,
   DEFAULT_NDW_VISIBILITY,
@@ -33,6 +34,7 @@ export default function App() {
   const [scope, setScope] = useState<NdwScope>('gm1708');
   const [viewMode, setViewMode] = useState<AppViewMode>('map');
   const [timelineRange, setTimelineRange] = useState<ChargingTimelineRange>('day');
+  const [timelineWeekKey, setTimelineWeekKey] = useState<string | null>(null);
   const [requestedTimelineSpeed, setRequestedTimelineSpeed] = useState<SpeedMultiplier | null>(null);
   const [analyticsTab, setAnalyticsTab] = useState<AnalyticsTab>('rankings');
   const [visibility, setVisibility] = useState<NdwLayerVisibility>(DEFAULT_NDW_VISIBILITY);
@@ -64,33 +66,56 @@ export default function App() {
   });
 
   const executeDownload = useCallback(
-    async (format: ExportFormat) => {
+    async (format: ExportFormat, filters?: ChargingExportFilters) => {
       const token = await oslAuth.getValidAccessToken();
       if (!token) {
-        void oslAuth.startLogin({ type: 'export', format });
+        void oslAuth.startLogin({ type: 'export', format, filters });
         return;
       }
 
       setIsExporting(true);
       setExportMessage(null);
       try {
-        const endpoint = format === 'csv' ? '/api/ndw/export.csv' : '/api/ndw/export.json';
+        const baseEndpoint = format === 'csv' ? '/api/ndw/export.csv' : '/api/ndw/export.json';
+        const params = new URLSearchParams();
+        if (filters) {
+          if (filters.dataset) params.set('dataset', filters.dataset);
+          if (filters.period) params.set('period', filters.period);
+          if (filters.week) params.set('week', filters.week);
+          if (filters.day) params.set('day', filters.day);
+          if (filters.from) params.set('from', filters.from);
+          if (filters.to) params.set('to', filters.to);
+          if (filters.eventType && filters.eventType !== 'all') {
+            params.set('eventType', filters.eventType);
+          }
+          if (filters.power && filters.power !== 'all') params.set('power', filters.power);
+          if (filters.operator) params.set('operator', filters.operator);
+          if (filters.source && filters.source !== 'all') params.set('source', filters.source);
+        }
+        const qs = params.toString();
+        const endpoint = qs ? `${baseEndpoint}?${qs}` : baseEndpoint;
+
         const res = await fetch(endpoint, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (res.status === 401 || res.status === 403) {
           oslAuth.invalidateSession();
-          void oslAuth.startLogin({ type: 'export', format });
+          void oslAuth.startLogin({ type: 'export', format, filters });
           return;
         }
         if (!res.ok) {
           throw new Error(`Export mislukt (HTTP ${res.status})`);
         }
         const blob = await res.blob();
+        const disposition = res.headers.get('content-disposition') || '';
+        const filenameMatch = disposition.match(/filename="?([^"]+)"?/i);
+        const downloadName =
+          filenameMatch?.[1] || `brandstof-steenwijkerland-gm1708-logging.${format}`;
+
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `brandstof-steenwijkerland-laadpalen-gm1708.${format}`;
+        a.download = downloadName;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -114,7 +139,7 @@ export default function App() {
       setScope('all');
     } else if (action.type === 'export') {
       setViewMode('analytics');
-      void executeDownload(action.format);
+      void executeDownload(action.format, action.filters);
     } else if (action.type === 'set_timeline_speed') {
       setTimelineRange(action.range);
       setRequestedTimelineSpeed(action.speed);
@@ -258,11 +283,15 @@ export default function App() {
     setSidebarOpen(false);
   }, []);
 
-  const handleOpenTimeline = useCallback((range: ChargingTimelineRange = 'day') => {
-    setTimelineRange(range);
-    setViewMode('timeline');
-    setSidebarOpen(false);
-  }, []);
+  const handleOpenTimeline = useCallback(
+    (range: ChargingTimelineRange = 'day', weekKey: string | null = null) => {
+      setTimelineRange(range);
+      setTimelineWeekKey(weekKey);
+      setViewMode('timeline');
+      setSidebarOpen(false);
+    },
+    []
+  );
 
   return (
     <div className="h-screen w-screen flex flex-col bg-[#060e0a] text-[#f5f6f4] overflow-hidden select-none">
@@ -339,6 +368,7 @@ export default function App() {
         ) : viewMode === 'timeline' ? (
           <ChargingTimelineView
             initialRange={timelineRange}
+            initialWeekKey={timelineWeekKey}
             requestedSpeed={requestedTimelineSpeed}
             onConsumeRequestedSpeed={() => setRequestedTimelineSpeed(null)}
             boundary={boundary}
@@ -348,6 +378,8 @@ export default function App() {
             oslAuthenticated={oslAuth.isAuthenticated}
             oslAuthenticating={oslAuth.isAuthenticating}
             onRequestSsoSpeed={(sp, rng) => void handleRequestSsoTimelineSpeed(sp, rng)}
+            onExport={(fmt, flt) => void executeDownload(fmt, flt)}
+            isExporting={isExporting}
           />
         ) : (
           <ChargingAnalyticsView
@@ -357,7 +389,7 @@ export default function App() {
             onFocusStation={handleFocusStationSummary}
             onFilterOperatorOnMap={handleFilterOperatorOnMap}
             onOpenTimeline={handleOpenTimeline}
-            onExport={(fmt) => void executeDownload(fmt)}
+            onExport={(fmt, flt) => void executeDownload(fmt, flt)}
             isExporting={isExporting}
             oslAuthenticated={oslAuth.isAuthenticated}
             oslUser={oslAuth.user}

@@ -1,8 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   Clock,
+  Download,
   Flame,
+  History,
   Loader2,
   Lock,
   PanelLeft,
@@ -22,6 +26,7 @@ import {
   MunicipalityBoundaryFeature,
 } from '../types/radar';
 import {
+  ChargingExportFilters,
   ChargingOccupancyEvent,
   ChargingTimelineRange,
   ChargingTimelineResponse,
@@ -29,6 +34,7 @@ import {
   NdwGeoJsonCollection,
   SelectedNdwItem,
 } from '../types/ndw';
+import { ExportFormat } from '../lib/oslAuth';
 import { MapChargingPulseEffect, NdwMap } from './NdwMap';
 import { NdwDetailDrawer } from './NdwDetailDrawer';
 
@@ -36,6 +42,7 @@ export type SpeedMultiplier = 1 | 2 | 4 | 8;
 
 interface ChargingTimelineViewProps {
   initialRange?: ChargingTimelineRange;
+  initialWeekKey?: string | null;
   requestedSpeed?: SpeedMultiplier | null;
   onConsumeRequestedSpeed?: () => void;
   boundary: MunicipalityBoundaryFeature | null;
@@ -45,6 +52,8 @@ interface ChargingTimelineViewProps {
   oslAuthenticated: boolean;
   oslAuthenticating: boolean;
   onRequestSsoSpeed: (speed: 4 | 8, range: ChargingTimelineRange) => void;
+  onExport?: (format: ExportFormat, filters?: ChargingExportFilters) => void;
+  isExporting?: boolean;
 }
 
 type EventFilterMode = 'all' | 'plug_in' | 'unplug';
@@ -88,6 +97,7 @@ function getSimulatedMsPerRealSec(range: ChargingTimelineRange, speed: SpeedMult
 
 export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
   initialRange = 'day',
+  initialWeekKey = null,
   requestedSpeed = null,
   onConsumeRequestedSpeed,
   boundary,
@@ -97,8 +107,12 @@ export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
   oslAuthenticated,
   oslAuthenticating,
   onRequestSsoSpeed,
+  onExport,
+  isExporting = false,
 }) => {
   const [range, setRange] = useState<ChargingTimelineRange>(initialRange);
+  const [selectedWeek, setSelectedWeek] = useState<string | null>(initialWeekKey);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [timeline, setTimeline] = useState<ChargingTimelineResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -130,10 +144,14 @@ export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
   const scrubberRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef<boolean>(false);
 
-  // Sync external initialRange changes
+  // Sync external initialRange / initialWeekKey changes
   useEffect(() => {
     setRange(initialRange);
-  }, [initialRange]);
+    setSelectedWeek(initialWeekKey || null);
+    if (initialRange === 'week') {
+      setSelectedDay(null);
+    }
+  }, [initialRange, initialWeekKey]);
 
   // Apply requested 4x/8x speed after successful OSL SSO login
   useEffect(() => {
@@ -150,7 +168,7 @@ export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
     }
   }, [oslAuthenticated, speed]);
 
-  // Fetch timeline data for selected range ('day' | 'week')
+  // Fetch timeline data for selected range + historical week/day
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
@@ -158,7 +176,14 @@ export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
     setIsPlaying(false);
     setPulseEffects([]);
 
-    fetch(`/api/ndw/charging/timeline?range=${range}`, {
+    const params = new URLSearchParams({ range });
+    if (range === 'week' && selectedWeek) {
+      params.set('week', selectedWeek);
+    } else if (range === 'day' && selectedDay) {
+      params.set('day', selectedDay);
+    }
+
+    fetch(`/api/ndw/charging/timeline?${params.toString()}`, {
       cache: 'no-store',
       headers: { Accept: 'application/json' },
     })
@@ -185,7 +210,6 @@ export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
       .then((data) => {
         if (cancelled) return;
         setTimeline(data);
-        // Start slightly before the first peak or at window start so hitting Play immediately reveals activity
         setCursorMs(data.window_start_ms);
         cursorRef.current = data.window_start_ms;
       })
@@ -200,7 +224,69 @@ export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [range, reloadNonce]);
+  }, [range, selectedWeek, selectedDay, reloadNonce]);
+
+  const archiveWeeks = timeline?.archive?.weeks || [];
+  const archiveDays = timeline?.archive?.days || [];
+
+  const handleStepArchive = (direction: 'older' | 'newer') => {
+    if (range === 'week') {
+      if (archiveWeeks.length === 0) return;
+      if (!selectedWeek) {
+        if (direction === 'older') setSelectedWeek(archiveWeeks[0].week_key);
+        return;
+      }
+      const idx = archiveWeeks.findIndex((w) => w.week_key === selectedWeek);
+      if (idx === -1) {
+        setSelectedWeek(archiveWeeks[0].week_key);
+        return;
+      }
+      if (direction === 'older' && idx < archiveWeeks.length - 1) {
+        setSelectedWeek(archiveWeeks[idx + 1].week_key);
+      } else if (direction === 'newer') {
+        if (idx > 0) setSelectedWeek(archiveWeeks[idx - 1].week_key);
+        else setSelectedWeek(null); // back to rolling 7d live
+      }
+    } else {
+      if (archiveDays.length === 0) return;
+      if (!selectedDay) {
+        if (direction === 'older') setSelectedDay(archiveDays[0].day_key);
+        return;
+      }
+      const idx = archiveDays.findIndex((d) => d.day_key === selectedDay);
+      if (idx === -1) {
+        setSelectedDay(archiveDays[0].day_key);
+        return;
+      }
+      if (direction === 'older' && idx < archiveDays.length - 1) {
+        setSelectedDay(archiveDays[idx + 1].day_key);
+      } else if (direction === 'newer') {
+        if (idx > 0) setSelectedDay(archiveDays[idx - 1].day_key);
+        else setSelectedDay(null); // back to rolling 24h live
+      }
+    }
+  };
+
+  const buildCurrentTimelineExportFilters = (format: ExportFormat): ChargingExportFilters => {
+    const base: ChargingExportFilters = {
+      dataset: format === 'json' ? 'complete' : 'logs',
+      period:
+        range === 'week'
+          ? selectedWeek
+            ? 'week'
+            : '7d'
+          : selectedDay
+            ? 'day'
+            : '24h',
+      week: range === 'week' ? selectedWeek : null,
+      day: range === 'day' ? selectedDay : null,
+      eventType: eventFilter,
+      power: 'all',
+      operator: null,
+      source: 'all',
+    };
+    return base;
+  };
 
   // Base GM1708 station features from liveCharging
   const gm1708BaseFeatures = useMemo(() => {
@@ -540,6 +626,119 @@ export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
               <span>Per week (7d)</span>
             </button>
           </div>
+
+          {/* Historical Week / Day Archive Navigator */}
+          <div className="mt-2 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => handleStepArchive('older')}
+              disabled={
+                range === 'week'
+                  ? archiveWeeks.length === 0 ||
+                    (selectedWeek !== null &&
+                      archiveWeeks.findIndex((w) => w.week_key === selectedWeek) >=
+                        archiveWeeks.length - 1)
+                  : archiveDays.length === 0 ||
+                    (selectedDay !== null &&
+                      archiveDays.findIndex((d) => d.day_key === selectedDay) >=
+                        archiveDays.length - 1)
+              }
+              className="h-7 w-7 shrink-0 inline-flex items-center justify-center rounded-[4px] border border-[#1b3829] bg-[#060e0a] text-[#9bb0a4] hover:text-[#f5f6f4] hover:border-[#437257] disabled:opacity-30 cursor-pointer"
+              title={range === 'week' ? 'Vorige week terugkijken' : 'Vorige dag terugkijken'}
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+
+            {range === 'week' ? (
+              <select
+                value={selectedWeek || ''}
+                onChange={(e) => setSelectedWeek(e.target.value || null)}
+                aria-label="Kies opgenomen week"
+                className="flex-1 min-w-0 h-7 px-2 rounded-[4px] border border-[#1b3829] bg-[#060e0a] text-[11px] font-semibold text-[#f5f6f4] focus:outline-none focus:border-[#437257] cursor-pointer"
+              >
+                <option value="" className="bg-[#0b1a13]">
+                  Afgelopen 7 dagen (live)
+                </option>
+                {archiveWeeks.map((w) => (
+                  <option key={w.week_key} value={w.week_key} className="bg-[#0b1a13]">
+                    {w.label} ({w.events_count} ev.)
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <select
+                value={selectedDay || ''}
+                onChange={(e) => setSelectedDay(e.target.value || null)}
+                aria-label="Kies opgenomen dag"
+                className="flex-1 min-w-0 h-7 px-2 rounded-[4px] border border-[#1b3829] bg-[#060e0a] text-[11px] font-semibold text-[#f5f6f4] focus:outline-none focus:border-[#437257] cursor-pointer"
+              >
+                <option value="" className="bg-[#0b1a13]">
+                  Afgelopen 24 uur (live)
+                </option>
+                {archiveDays.map((d) => (
+                  <option key={d.day_key} value={d.day_key} className="bg-[#0b1a13]">
+                    {d.label} ({d.events_count} ev.)
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <button
+              type="button"
+              onClick={() => handleStepArchive('newer')}
+              disabled={range === 'week' ? !selectedWeek : !selectedDay}
+              className="h-7 w-7 shrink-0 inline-flex items-center justify-center rounded-[4px] border border-[#1b3829] bg-[#060e0a] text-[#9bb0a4] hover:text-[#f5f6f4] hover:border-[#437257] disabled:opacity-30 cursor-pointer"
+              title={range === 'week' ? 'Volgende week' : 'Volgende dag'}
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Accumulating Archive Summary + Direct Period Export */}
+          {timeline?.archive && (
+            <div className="mt-2 pt-2 border-t border-[#1b3829]/70 flex items-center justify-between gap-2 text-[10.5px]">
+              <span className="inline-flex items-center gap-1 text-[#9bb0a4] font-mono truncate">
+                <History className="w-3 h-3 text-[#f59e0b] shrink-0" />
+                <span>
+                  {timeline.archive.total_events_logged.toLocaleString('nl-NL')} ev. ·{' '}
+                  {timeline.archive.weeks_count} wk
+                </span>
+              </span>
+
+              {onExport && (
+                <div className="inline-flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    disabled={isExporting}
+                    onClick={() => onExport('csv', buildCurrentTimelineExportFilters('csv'))}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] border border-[#1b3829] bg-[#060e0a] hover:border-[#437257] text-[#f5f6f4] font-mono font-bold text-[10px] cursor-pointer disabled:opacity-50"
+                    title="Exporteer geselecteerde periode en filter als .CSV"
+                  >
+                    {!oslAuthenticated ? (
+                      <Lock className="w-2.5 h-2.5 text-[#f59e0b]" />
+                    ) : (
+                      <Download className="w-2.5 h-2.5 text-[#10b981]" />
+                    )}
+                    <span>CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isExporting}
+                    onClick={() => onExport('json', buildCurrentTimelineExportFilters('json'))}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] border border-[#1b3829] bg-[#060e0a] hover:border-[#437257] text-[#f5f6f4] font-mono font-bold text-[10px] cursor-pointer disabled:opacity-50"
+                    title="Exporteer geselecteerde periode en filter als .JSON"
+                  >
+                    {!oslAuthenticated ? (
+                      <Lock className="w-2.5 h-2.5 text-[#f59e0b]" />
+                    ) : (
+                      <Download className="w-2.5 h-2.5 text-[#38bdf8]" />
+                    )}
+                    <span>JSON</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {isLoading ? (
@@ -563,11 +762,11 @@ export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
             {/* Section 1: Peaks (clickable jump-to-peak rows) */}
             <div className="px-4 py-3 border-b border-[#1b3829] shrink-0">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-bold text-[#9bb0a4]">
-                  Pieken ({range === 'day' ? 'afgelopen 24 uur' : 'afgelopen 7 dagen'})
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="text-[11px] font-bold text-[#9bb0a4] truncate">
+                  Pieken ({timeline.period_label})
                 </span>
-                <span className="font-mono tabular-nums text-[10.5px] text-[#60756a]">
+                <span className="font-mono tabular-nums text-[10.5px] text-[#60756a] shrink-0">
                   +{timeline.total_plug_ins} / -{timeline.total_unplugs}
                 </span>
               </div>
