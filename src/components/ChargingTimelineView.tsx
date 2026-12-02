@@ -283,7 +283,7 @@ export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
       eventType: eventFilter,
       power: 'all',
       operator: null,
-      source: 'all',
+      source: 'live_poll',
     };
     return base;
   };

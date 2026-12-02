@@ -28,7 +28,6 @@ import {
   ExportDatasetType,
   ExportEventTypeFilter,
   ExportPeriodType,
-  ExportSourceFilter,
 } from '../types/ndw';
 import { ExportFormat, OslUserProfile, buildOslLogoutUiUrl } from '../lib/oslAuth';
 import { OccupancyStockChart } from './OccupancyStockChart';
@@ -205,7 +204,20 @@ export const ChargingAnalyticsView: React.FC<ChargingAnalyticsViewProps> = ({
   const [exportEventType, setExportEventType] = useState<ExportEventTypeFilter>('all');
   const [exportPower, setExportPower] = useState<ChargingPowerFilter>('all');
   const [exportOperator, setExportOperator] = useState<string>('');
-  const [exportSource, setExportSource] = useState<ExportSourceFilter>('all');
+  const [exportCity, setExportCity] = useState<string>('');
+
+  const availableCities = useMemo(() => {
+    const counts = new Map<string, number>();
+    const all = analytics?.tariffs?.all_by_price || [];
+    for (const s of all) {
+      const c = (s.city || '').trim();
+      if (!c) continue;
+      counts.set(c, (counts.get(c) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'nl'));
+  }, [analytics]);
 
   const sortedOperators = useMemo<ChargingOperatorRanking[]>(() => {
     if (!analytics?.operators) return [];
@@ -265,7 +277,8 @@ export const ChargingAnalyticsView: React.FC<ChargingAnalyticsViewProps> = ({
       eventType: exportEventType,
       power: exportPower,
       operator: exportOperator || null,
-      source: exportSource,
+      city: exportCity || null,
+      source: 'live_poll',
     };
   };
 
@@ -397,7 +410,7 @@ export const ChargingAnalyticsView: React.FC<ChargingAnalyticsViewProps> = ({
               <Database className="w-4 h-4 text-[#f59e0b] shrink-0" />
               <div className="min-w-0">
                 <div className="text-[12px] font-extrabold text-[#f5f6f4] tracking-tight">
-                  Opbouwende logging &amp; export-filter
+                  Opbouwende live-logging &amp; export-filter (zuivere 2-min metingen)
                 </div>
                 {archive && (
                   <div className="text-[11px] text-[#9bb0a4] font-mono">
@@ -405,7 +418,7 @@ export const ChargingAnalyticsView: React.FC<ChargingAnalyticsViewProps> = ({
                     <span className="text-[#f5f6f4] font-semibold">
                       {archive.total_events_logged.toLocaleString('nl-NL')}
                     </span>{' '}
-                    events (+{archive.total_plug_ins_logged.toLocaleString('nl-NL')} / -
+                    live transities (+{archive.total_plug_ins_logged.toLocaleString('nl-NL')} / -
                     {archive.total_unplugs_logged.toLocaleString('nl-NL')}) ·{' '}
                     <span className="text-[#f5f6f4] font-semibold">
                       {archive.total_hourly_buckets.toLocaleString('nl-NL')}
@@ -560,20 +573,23 @@ export const ChargingAnalyticsView: React.FC<ChargingAnalyticsViewProps> = ({
               </select>
             </label>
 
-            {/* 6. Bron */}
+            {/* 6. Plaats / Kern */}
             <label className="flex flex-col gap-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#9bb0a4]">
-                Logbron
+                Plaats / Kern
               </span>
               <select
-                value={exportSource}
-                onChange={(e) => setExportSource(e.target.value as ExportSourceFilter)}
-                disabled={exportDataset === 'stations' || exportDataset === 'hourly'}
+                value={exportCity}
+                onChange={(e) => setExportCity(e.target.value)}
+                disabled={exportDataset === 'hourly'}
                 className="h-8 px-2 rounded-[4px] border border-[#1b3829] bg-[#060e0a] text-[#f5f6f4] focus:outline-none focus:border-[#437257] cursor-pointer disabled:opacity-40"
               >
-                <option value="all">Alle bronnen</option>
-                <option value="live_poll">Live 2-min metingen</option>
-                <option value="ocpi_status">NDW OCPI transities</option>
+                <option value="">Alle kernen ({availableCities.length})</option>
+                {availableCities.map((c) => (
+                  <option key={c.name} value={c.name}>
+                    {c.name} ({c.count})
+                  </option>
+                ))}
               </select>
             </label>
           </div>

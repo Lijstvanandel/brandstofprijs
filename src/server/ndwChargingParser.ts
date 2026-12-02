@@ -81,6 +81,124 @@ export function humanizeConnectorType(raw: string): string {
   return map[up] || raw || 'Onbekend';
 }
 
+// 4-digit Dutch postcode -> canonical woonplaats in Gemeente Steenwijkerland (GM1708)
+const GM1708_POSTCODE_TO_CITY: Record<string, string> = {
+  '8066': 'Belt-Schutsloot',
+  '8320': 'Vollenhove',
+  '8325': 'Vollenhove',
+  '8326': 'Sint Jansklooster',
+  '8330': 'Steenwijk',
+  '8331': 'Steenwijk',
+  '8332': 'Steenwijk',
+  '8333': 'Steenwijk',
+  '8334': 'Tuk',
+  '8335': 'De Pol',
+  '8336': 'Basse',
+  '8337': 'Witte Paarden',
+  '8338': 'Willemsoord',
+  '8339': 'Marijenkampen',
+  '8340': 'Steenwijkerwold',
+  '8341': 'Steenwijkerwold',
+  '8342': 'De Pol',
+  '8343': 'Zuidveen',
+  '8344': 'Onna',
+  '8345': 'Kallenkote',
+  '8346': 'De Bult',
+  '8347': 'Eesveen',
+  '8350': 'Wanneperveen',
+  '8351': 'Wanneperveen',
+  '8355': 'Giethoorn',
+  '8356': 'Blokzijl',
+  '8361': 'IJsselham',
+  '8362': 'Nederland',
+  '8370': 'Oldemarkt',
+  '8371': 'Scheerwolde',
+  '8372': 'Baarlo',
+  '8373': 'Blankenham',
+  '8374': 'Kuinre',
+  '8375': 'Oldemarkt',
+  '8376': 'Ossenzijl',
+  '8377': 'Kalenberg',
+  '8378': 'Paasloo',
+};
+
+const CANONICAL_GM1708_CITY_ALIASES: Record<string, string> = {
+  steenwijk: 'Steenwijk',
+  giethoorn: 'Giethoorn',
+  vollenhove: 'Vollenhove',
+  ossenzijl: 'Ossenzijl',
+  oldemarkt: 'Oldemarkt',
+  blokzijl: 'Blokzijl',
+  tuk: 'Tuk',
+  wanneperveen: 'Wanneperveen',
+  'sint jansklooster': 'Sint Jansklooster',
+  'sint-jansklooster': 'Sint Jansklooster',
+  'st jansklooster': 'Sint Jansklooster',
+  'st. jansklooster': 'Sint Jansklooster',
+  'st-jansklooster': 'Sint Jansklooster',
+  steenwijkerwold: 'Steenwijkerwold',
+  willemsoord: 'Willemsoord',
+  paasloo: 'Paasloo',
+  kuinre: 'Kuinre',
+  kalenberg: 'Kalenberg',
+  scheerwolde: 'Scheerwolde',
+  'belt-schutsloot': 'Belt-Schutsloot',
+  'belt schutsloot': 'Belt-Schutsloot',
+  eesveen: 'Eesveen',
+  kallenkote: 'Kallenkote',
+  onna: 'Onna',
+  zuidveen: 'Zuidveen',
+  baarlo: 'Baarlo',
+  blankenham: 'Blankenham',
+  marijenkampen: 'Marijenkampen',
+  'de bult': 'De Bult',
+  'witte paarden': 'Witte Paarden',
+  'de pol': 'De Pol',
+  basse: 'Basse',
+  ijsselham: 'IJsselham',
+  nederland: 'Nederland',
+  muggenbeet: 'Muggenbeet',
+  zuideinde: 'Zuideinde',
+  wetering: 'Wetering',
+};
+
+/**
+ * Normalizes inconsistent NDW/OCPI city names (e.g. 'GIETHOORN', 'paasloo', 'st Jansklooster',
+ * or generic municipality 'Steenwijkerland') into canonical Dutch place names using alias + postcode lookup.
+ */
+export function normalizeGm1708City(
+  rawCity: string | null | undefined,
+  postalCode?: string | null
+): string {
+  const cleaned = String(rawCity || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const lower = cleaned.toLowerCase();
+
+  // Direct canonical alias match
+  if (lower && CANONICAL_GM1708_CITY_ALIASES[lower]) {
+    return CANONICAL_GM1708_CITY_ALIASES[lower];
+  }
+
+  // If missing or generic municipality name 'Steenwijkerland', resolve village via 4-digit postcode
+  if (!cleaned || lower === 'steenwijkerland' || lower === 'gemeente steenwijkerland') {
+    const pcDigits = String(postalCode || '').replace(/\s+/g, '').slice(0, 4);
+    if (pcDigits && GM1708_POSTCODE_TO_CITY[pcDigits]) {
+      return GM1708_POSTCODE_TO_CITY[pcDigits];
+    }
+    return cleaned ? 'Steenwijkerland' : '';
+  }
+
+  // If ALL-CAPS or all-lowercase outside Steenwijkerland, apply clean title case
+  if (cleaned === cleaned.toUpperCase() || cleaned === cleaned.toLowerCase()) {
+    return cleaned
+      .toLowerCase()
+      .replace(/(^|[\s-])([a-zà-öø-ÿ])/g, (_m, sep, ch) => `${sep}${ch.toUpperCase()}`);
+  }
+
+  return cleaned;
+}
+
 function toNodeReadable(input: Readable | Response): Readable | null {
   if (input instanceof Readable) return input;
   if (!input?.body) return null;
@@ -542,11 +660,12 @@ export async function parseChargingLocationsOcpiStream(
       }
     }
 
+    const rawPostal = typeof loc.postal_code === 'string' ? loc.postal_code.trim() : '';
     const entry: OcpiLocationEnrichment = {
       key,
       name: typeof loc.name === 'string' ? loc.name.trim() : '',
-      city: typeof loc.city === 'string' ? loc.city.trim() : '',
-      postal_code: typeof loc.postal_code === 'string' ? loc.postal_code.trim() : '',
+      city: normalizeGm1708City(typeof loc.city === 'string' ? loc.city : '', rawPostal),
+      postal_code: rawPostal,
       parking_type: typeof loc.parking_type === 'string' ? loc.parking_type.trim() : null,
       twentyfourseven:
         typeof loc?.opening_times?.twentyfourseven === 'boolean'
@@ -706,7 +825,7 @@ export function buildMergedChargingCollection(
         layer: 'charging',
         name: displayName,
         address: base.address || displayName,
-        city: ocpi?.city || '',
+        city: normalizeGm1708City(ocpi?.city, ocpi?.postal_code),
         postal_code: ocpi?.postal_code || '',
         cpo_id: base.cpo_id,
         operator_name: base.operator_name,

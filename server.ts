@@ -356,9 +356,10 @@ async function startServer() {
 
     const rawSource = String(query.source || '').toLowerCase();
     const source: ExportSourceFilter =
-      rawSource === 'live_poll' || rawSource === 'ocpi_status' ? rawSource : 'all';
+      rawSource === 'live_poll' || rawSource === 'ocpi_status' ? rawSource : 'live_poll';
 
     const rawOperator = typeof query.operator === 'string' ? query.operator.trim().slice(0, 120) : '';
+    const rawCity = typeof query.city === 'string' ? query.city.trim().slice(0, 80) : '';
 
     return {
       dataset,
@@ -370,6 +371,7 @@ async function startServer() {
       eventType,
       power,
       operator: rawOperator || null,
+      city: rawCity || null,
       source,
     };
   };

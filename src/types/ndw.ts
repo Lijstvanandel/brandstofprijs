@@ -332,6 +332,7 @@ export interface ChargingExportFilters {
   eventType?: ExportEventTypeFilter;
   power?: ChargingPowerFilter;
   operator?: string | null;
+  city?: string | null;
   source?: ExportSourceFilter;
 }
 

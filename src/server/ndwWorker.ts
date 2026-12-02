@@ -28,6 +28,7 @@ import {
   BaseChargingLocation,
   OcpiLocationEnrichment,
   buildMergedChargingCollection,
+  normalizeGm1708City,
   parseChargingLocationsGeoJsonStream,
   parseChargingLocationsOcpiStream,
   parseChargingTariffsOcpiStream,
@@ -209,15 +210,43 @@ export class NdwWorker {
         ) as NdwGeoJsonCollection<NdwChargingProperties>;
 
         if (raw && Array.isArray(raw.features)) {
-          // Ensure has_outage is set on cached features
+          // Ensure has_outage and canonical GM1708 city names are set on cached features,
+          // and pre-hydrate OCPI enrichment + tariff maps so the first live location poll
+          // never loses out_of_order_evses or village names while OCPI refreshes.
           for (const f of raw.features) {
             const p = f.properties;
             p.has_outage = (p.out_of_order_evses || 0) > 0 || p.status === 'out_of_order';
+            if (p.in_gm1708) {
+              p.city = normalizeGm1708City(p.city, p.postal_code);
+            }
+            if (p.ocpi_enriched && p.id) {
+              this.chargingOcpiMap.set(p.id, {
+                key: p.id,
+                name: p.name || '',
+                city: p.city || '',
+                postal_code: p.postal_code || '',
+                parking_type: p.parking_type ?? null,
+                twentyfourseven: p.twentyfourseven ?? null,
+                is_green_energy: p.is_green_energy ?? null,
+                capabilities: Array.isArray(p.capabilities) ? p.capabilities : [],
+                evse_total: Number(p.total_connectors) || 0,
+                evse_available: Number(p.available_connectors) || 0,
+                evse_charging: Number(p.charging_evses) || 0,
+                evse_out_of_order: Number(p.out_of_order_evses) || 0,
+                extra_tariff_ids: Array.isArray(p.tariffs) ? p.tariffs.map((t) => t.id) : [],
+                evses: Array.isArray(p.evses) ? p.evses : [],
+              });
+            }
+            if (Array.isArray(p.tariffs)) {
+              for (const tf of p.tariffs) {
+                if (!tf?.id) continue;
+                if (p.cpo_id) this.chargingTariffsMap.set(`${p.cpo_id}::${tf.id}`, tf);
+                if (!this.chargingTariffsMap.has(tf.id)) this.chargingTariffsMap.set(tf.id, tf);
+              }
+            }
           }
 
-          const gm1708Features = raw.features.filter((f) => f.properties.in_gm1708);
-          // Hydrate occupancy stats immediately from disk cache if no polls yet
-          this.chargingStatsStore.ingest(gm1708Features);
+          // Enrich cached features with persisted stats WITHOUT logging stale cache diffs as live transitions
           this.chargingStatsStore.enrichFeatures(raw.features);
 
           let savedMeta: Record<string, any> = {};
@@ -543,7 +572,7 @@ export class NdwWorker {
     throw lastError instanceof Error ? lastError : new Error(msg);
   }
 
-  private rebuildChargingCollection(): void {
+  private rebuildChargingCollection(shouldIngestStats = false): void {
     if (this.chargingLocationsMap.size === 0) return;
     const { collection, meta } = buildMergedChargingCollection(
       this.chargingLocationsMap,
@@ -551,14 +580,16 @@ export class NdwWorker {
       this.chargingTariffsMap
     );
 
-    const gm1708Features = collection.features.filter((f) => f.properties.in_gm1708);
-    this.chargingStatsStore.ingest(gm1708Features);
+    if (shouldIngestStats) {
+      const gm1708Features = collection.features.filter((f) => f.properties.in_gm1708);
+      this.chargingStatsStore.ingest(gm1708Features);
+    }
     this.chargingStatsStore.enrichFeatures(collection.features);
 
     this.commitChargingLayer(collection, meta, new Date().toISOString(), true);
   }
 
-  private async pollChargingLocations(force = false): Promise<void> {
+  private async pollChargingLocations(force = false, skipStatsIngest = false): Promise<void> {
     if (this.inFlight.has('charging_locations')) return;
     this.inFlight.add('charging_locations');
     try {
@@ -575,9 +606,9 @@ export class NdwWorker {
             for (const k of parsed.referencedTariffKeys) {
               this.chargingReferencedTariffKeys.add(k);
             }
-            this.rebuildChargingCollection();
+            this.rebuildChargingCollection(!skipStatsIngest);
           }
-        } else if (this.chargingLayer.gm1708Features.length > 0) {
+        } else if (!skipStatsIngest && this.chargingLayer.gm1708Features.length > 0) {
           // Even on HTTP 304, record another 2-minute occupancy observation tick so occupancy % & durations stay live
           this.chargingStatsStore.ingest(this.chargingLayer.gm1708Features);
           this.chargingStatsStore.enrichFeatures(this.chargingLayer.collection.features);
@@ -612,7 +643,7 @@ export class NdwWorker {
           if (parsed.tariffs.size > 0) {
             this.chargingTariffsMap = parsed.tariffs;
             if (this.chargingLocationsMap.size > 0) {
-              this.rebuildChargingCollection();
+              this.rebuildChargingCollection(false);
             }
           }
         }
@@ -646,7 +677,7 @@ export class NdwWorker {
               this.chargingReferencedTariffKeys.add(k);
             }
             if (this.chargingLocationsMap.size > 0) {
-              this.rebuildChargingCollection();
+              this.rebuildChargingCollection(false);
             }
           }
         }
@@ -690,11 +721,24 @@ export class NdwWorker {
 
     void this.fetchBoundaryFromPdok();
 
-    // Sequential initial warm-up: live availability GeoJSON -> OCPI EVSE details -> OCPI tariffs
+    // Sequential initial warm-up: live availability GeoJSON -> OCPI EVSE details -> OCPI tariffs.
+    // On a cold start without pre-hydrated OCPI cache, wait for OCPI enrichment before ingesting
+    // transition diffs so out_of_order_evses and canonical village names are present from tick 1.
     const warmup = async () => {
-      await this.pollChargingLocations(true);
+      const isColdOcpiStart = this.chargingOcpiMap.size === 0;
+      await this.pollChargingLocations(true, isColdOcpiStart);
       await this.pollChargingOcpi(true);
       await this.pollChargingTariffs(true);
+      if (isColdOcpiStart && this.chargingLayer.gm1708Features.length > 0) {
+        this.chargingStatsStore.ingest(this.chargingLayer.gm1708Features);
+        this.chargingStatsStore.enrichFeatures(this.chargingLayer.collection.features);
+        this.commitChargingLayer(
+          this.chargingLayer.collection,
+          this.chargingLayer.meta,
+          this.chargingLayer.updated || new Date().toISOString(),
+          true
+        );
+      }
     };
     void warmup();
 

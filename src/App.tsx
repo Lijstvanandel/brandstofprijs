@@ -90,6 +90,7 @@ export default function App() {
           }
           if (filters.power && filters.power !== 'all') params.set('power', filters.power);
           if (filters.operator) params.set('operator', filters.operator);
+          if (filters.city) params.set('city', filters.city);
           if (filters.source && filters.source !== 'all') params.set('source', filters.source);
         }
         const qs = params.toString();

@@ -28,6 +28,7 @@ import {
   parseDayKeyToBoundsMs,
   parseIsoWeekKeyToBoundsMs,
 } from './timeArchiveHelpers';
+import { normalizeGm1708City } from './ndwChargingParser';
 
 interface ActiveSlotSession {
   slotKey: string;
@@ -135,8 +136,30 @@ const MAX_GAP_MINUTES = 30;
 const MAX_REASONABLE_SESSION_MIN = 18 * 60; // 18 hours cap for OCPI-seeded or completed sessions
 const MIN_COMPLETED_SESSION_MIN = 2; // ignore sub-2m noise flips
 const MAX_HOURLY_BUCKETS = 24 * 365 * 2; // 2 years of accumulating hourly OHLC buckets (17,520)
-const MAX_OCPI_HARVEST_LOOKBACK_MS = 14 * 24 * 60 * 60 * 1000; // harvest recent OCPI last_updated transitions up to 14d
 const MAX_CACHED_WEEKS_IN_MEM = 16;
+
+function isCleanLivePollEvent(ev: PersistedChargingEvent | null | undefined): ev is PersistedChargingEvent {
+  if (!ev || typeof ev.tsMs !== 'number' || !Number.isFinite(ev.tsMs) || !ev.stationId) {
+    return false;
+  }
+  // Strictly reject legacy ocpi_status / ocpi_loc_ snapshot-bias & heartbeat artifacts
+  if (ev.source !== 'live_poll') return false;
+  if (typeof ev.id === 'string' && ev.id.startsWith('ocpi_')) return false;
+  if (typeof ev.dedupKey === 'string' && ev.dedupKey.startsWith('ocpi')) return false;
+  return true;
+}
+
+function resolveCanonicalEventCity(
+  evCity: string | null | undefined,
+  liveCity: string | null | undefined,
+  livePostalCode?: string | null
+): string {
+  const normLive = normalizeGm1708City(liveCity, livePostalCode);
+  if (normLive && normLive !== 'Steenwijkerland') return normLive;
+  const normEv = normalizeGm1708City(evCity, livePostalCode);
+  if (normEv) return normEv;
+  return normLive || 'Steenwijkerland';
+}
 
 function round1(n: number): number {
   return Math.round(n * 10) / 10;
@@ -357,34 +380,81 @@ export class ChargingStatsStore {
     else dm.unplugs += ev.delta;
   }
 
-  private readWeekFileRaw(weekKey: string): PersistedChargingEvent[] {
+  private readWeekFileClean(weekKey: string): {
+    events: PersistedChargingEvent[];
+    hadDirtyRows: boolean;
+    purgedCount: number;
+  } {
     const filePath = this.getWeekLogFilePath(weekKey);
-    if (!filePath || !fs.existsSync(filePath)) return [];
+    if (!filePath || !fs.existsSync(filePath)) {
+      return { events: [], hadDirtyRows: false, purgedCount: 0 };
+    }
     try {
       const content = fs.readFileSync(filePath, 'utf8');
-      if (!content) return [];
+      if (!content) return { events: [], hadDirtyRows: false, purgedCount: 0 };
       const lines = content.split('\n');
       const seen = new Set<string>();
       const events: PersistedChargingEvent[] = [];
+      let hadDirtyRows = false;
+      let purgedCount = 0;
+
       for (const line of lines) {
         const trimmed = line.trim();
         if (!trimmed) continue;
         try {
           const parsed = JSON.parse(trimmed) as PersistedChargingEvent;
-          if (!parsed || typeof parsed.tsMs !== 'number' || !parsed.stationId) continue;
+          if (!isCleanLivePollEvent(parsed)) {
+            hadDirtyRows = true;
+            purgedCount += 1;
+            continue;
+          }
           const dk = parsed.dedupKey || parsed.id;
-          if (dk && seen.has(dk)) continue;
+          if (dk && seen.has(dk)) {
+            hadDirtyRows = true;
+            purgedCount += 1;
+            continue;
+          }
           if (dk) seen.add(dk);
+
+          if (parsed.city) {
+            const normalizedCity = normalizeGm1708City(parsed.city);
+            if (normalizedCity && normalizedCity !== parsed.city) {
+              parsed.city = normalizedCity;
+              hadDirtyRows = true;
+            }
+          }
           events.push(parsed);
         } catch {
-          // ignore corrupted line
+          hadDirtyRows = true;
+          purgedCount += 1;
         }
       }
       events.sort((a, b) => a.tsMs - b.tsMs);
-      return events;
+      return { events, hadDirtyRows, purgedCount };
     } catch (err) {
       console.warn(`Kon logbestand voor week ${weekKey} niet lezen:`, err);
-      return [];
+      return { events: [], hadDirtyRows: false, purgedCount: 0 };
+    }
+  }
+
+  private readWeekFileRaw(weekKey: string): PersistedChargingEvent[] {
+    return this.readWeekFileClean(weekKey).events;
+  }
+
+  private rewriteCleanWeekFile(weekKey: string, events: PersistedChargingEvent[]): void {
+    const filePath = this.getWeekLogFilePath(weekKey);
+    if (!filePath) return;
+    try {
+      if (events.length === 0) {
+        if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+        return;
+      }
+      const tmp = `${filePath}.clean.tmp`;
+      const payload = events.map((ev) => JSON.stringify(ev)).join('\n') + '\n';
+      fs.writeFileSync(tmp, payload, 'utf8');
+      fs.renameSync(tmp, filePath);
+    } catch (err) {
+      console.warn(`Kon opgeschoond logbestand voor ${weekKey} niet wegschrijven:`, err);
     }
   }
 
@@ -398,11 +468,20 @@ export class ChargingStatsStore {
 
       const currentWeekKey = getAmsterdamIsoWeekKey(Date.now());
       const prevWeekKey = getAmsterdamIsoWeekKey(Date.now() - 7 * 86_400_000);
+      let totalPurged = 0;
+      let totalKept = 0;
 
       for (const fname of files) {
         const weekKey = fname.slice('events-'.length, -'.ndjson'.length);
         if (!ISO_WEEK_RE.test(weekKey)) continue;
-        const events = this.readWeekFileRaw(weekKey);
+        const { events, hadDirtyRows, purgedCount } = this.readWeekFileClean(weekKey);
+        if (hadDirtyRows) {
+          this.rewriteCleanWeekFile(weekKey, events);
+          totalPurged += purgedCount;
+        }
+        if (events.length === 0) continue;
+
+        totalKept += events.length;
         const dedup = new Set<string>();
         for (const ev of events) {
           if (ev.dedupKey) dedup.add(ev.dedupKey);
@@ -413,6 +492,12 @@ export class ChargingStatsStore {
           this.weekEventsCache.set(weekKey, events);
           this.weekDedupSets.set(weekKey, dedup);
         }
+      }
+
+      if (totalPurged > 0) {
+        console.log(
+          `GM1708 logarchief opgeschoond: ${totalPurged} ocpi_status/duplicaat-regels verwijderd, ${totalKept} zuivere live_poll events behouden.`
+        );
       }
     } catch (err) {
       console.warn('Kon bestaande laadpalen-logarchieven niet indexeren:', err);
@@ -427,7 +512,8 @@ export class ChargingStatsStore {
     }
     let migrated = 0;
     for (const ev of legacy) {
-      if (!ev || typeof ev.tsMs !== 'number' || !ev.stationId) continue;
+      if (!isCleanLivePollEvent(ev)) continue;
+      if (ev.city) ev.city = normalizeGm1708City(ev.city) || ev.city;
       if (this.recordEvent(ev)) {
         migrated += 1;
       }
@@ -437,7 +523,7 @@ export class ChargingStatsStore {
     this.dirty = true;
     this.saveToDisk(true);
     if (migrated > 0) {
-      console.log(`Gemigreerd naar opbouwend weekarchief: ${migrated} GM1708 laadpaal-events.`);
+      console.log(`Gemigreerd naar opbouwend weekarchief: ${migrated} zuivere live_poll events.`);
     }
   }
 
@@ -751,9 +837,10 @@ export class ChargingStatsStore {
       const occupied = computeOccupiedCount(p);
       const hasOutage = ooo > 0 || p.status === 'out_of_order';
 
+      const canonicalCity = normalizeGm1708City(p.city, p.postal_code) || 'Steenwijkerland';
       const snapMeta = {
         address: p.address || p.name || 'Laadpaal',
-        city: p.city || 'Steenwijkerland',
+        city: canonicalCity,
         operatorName: p.operator_name || 'Onbekende aanbieder',
         isFastCharger: Boolean(p.is_fast_charger),
         maxPowerKw: p.max_power_kw ?? null,
@@ -796,8 +883,11 @@ export class ChargingStatsStore {
         st.outageMinutes = round1(st.outageMinutes + stepMin);
       }
 
-      // 1. Live transition event detection (when occupied count changes between live polls)
-      if (!isNewStation && st.pollCount > 1 && !isGap && occupied !== prevOccupied) {
+      // Live state-transition event detection (pure live_poll diffs only — zero ocpi_status snapshot-bias,
+      // zero ocpi_loc_ duplicates, zero backend heartbeat spikes, and skip unenriched snapshots where
+      // out_of_order_evses would momentarily drop to 0)
+      const ocpiReadyForDiff = p.ocpi_enriched !== false || total <= 1;
+      if (!isNewStation && st.pollCount > 1 && !isGap && ocpiReadyForDiff && occupied !== prevOccupied) {
         const diff = occupied - prevOccupied;
         const evType: 'plug_in' | 'unplug' = diff > 0 ? 'plug_in' : 'unplug';
         const absDelta = Math.abs(diff);
@@ -819,60 +909,6 @@ export class ChargingStatsStore {
         if (recorded) {
           if (evType === 'plug_in') pollPlugIns += absDelta;
           else pollUnplugs += absDelta;
-        }
-      }
-
-      // 2. Harvest real NDW OCPI EVSE transition timestamps (deduplicated & archived permanently)
-      if (Array.isArray(p.evses) && p.evses.length > 0) {
-        for (const ev of p.evses) {
-          const evStatus = String(ev.status || '').toUpperCase();
-          if (evStatus !== 'CHARGING' && evStatus !== 'AVAILABLE') continue;
-          if (!ev.last_updated) continue;
-          const evTs = Date.parse(ev.last_updated);
-          if (!Number.isFinite(evTs)) continue;
-          const ageMs = nowMs - evTs;
-          if (ageMs < 0 || ageMs > MAX_OCPI_HARVEST_LOOKBACK_MS) continue;
-
-          const evType: 'plug_in' | 'unplug' = evStatus === 'CHARGING' ? 'plug_in' : 'unplug';
-          const evUid = ev.uid || ev.evse_id || 'evse';
-          const minuteBucket = Math.floor(evTs / 60_000);
-          const dedupKey = `ocpi|${p.id}|${evUid}|${evType}|${minuteBucket}`;
-          this.recordEvent({
-            id: `ocpi_${p.id}_${evUid}_${evTs}`,
-            dedupKey,
-            tsMs: evTs,
-            stationId: p.id,
-            type: evType,
-            delta: 1,
-            prevOccupied:
-              evType === 'plug_in' ? Math.max(0, occupied - 1) : Math.min(total, occupied + 1),
-            newOccupied: occupied,
-            totalConnectors: total,
-            source: 'ocpi_status',
-            ...snapMeta,
-          });
-        }
-      } else if (p.last_updated) {
-        const locTs = Date.parse(p.last_updated);
-        const ageMs = nowMs - locTs;
-        if (Number.isFinite(locTs) && ageMs >= 0 && ageMs <= MAX_OCPI_HARVEST_LOOKBACK_MS) {
-          const evType: 'plug_in' | 'unplug' = occupied > 0 ? 'plug_in' : 'unplug';
-          const minuteBucket = Math.floor(locTs / 60_000);
-          const dedupKey = `ocpi_loc|${p.id}|${evType}|${minuteBucket}`;
-          this.recordEvent({
-            id: `ocpi_loc_${p.id}_${locTs}`,
-            dedupKey,
-            tsMs: locTs,
-            stationId: p.id,
-            type: evType,
-            delta: 1,
-            prevOccupied:
-              evType === 'plug_in' ? Math.max(0, occupied - 1) : Math.min(total, occupied + 1),
-            newOccupied: occupied,
-            totalConnectors: total,
-            source: 'ocpi_status',
-            ...snapMeta,
-          });
         }
       }
 
@@ -1184,7 +1220,7 @@ export class ChargingStatsStore {
         id: p.id,
         name: p.name || p.address || 'Laadpaal',
         address: p.address || p.name || 'Onbekend adres',
-        city: p.city || 'Steenwijkerland',
+        city: normalizeGm1708City(p.city, p.postal_code) || 'Steenwijkerland',
         postal_code: p.postal_code || '',
         operator_name: p.operator_name || 'Onbekende aanbieder',
         max_power_kw: p.max_power_kw,
@@ -1884,7 +1920,7 @@ export class ChargingStatsStore {
           ts_iso: new Date(ev.tsMs).toISOString(),
           station_id: stationId,
           address: ev.address || p.address || p.name || 'Laadpaal',
-          city: ev.city || p.city || 'Steenwijkerland',
+          city: resolveCanonicalEventCity(ev.city, p.city, p.postal_code),
           operator_name: ev.operatorName || p.operator_name || 'Onbekende aanbieder',
           is_fast_charger:
             typeof ev.isFastCharger === 'boolean' ? ev.isFastCharger : Boolean(p.is_fast_charger),
@@ -2145,12 +2181,16 @@ export class ChargingStatsStore {
 
     const rawEvents = this.getEventsInRange(startMs, endMs);
     const opFilterLower = filters.operator ? filters.operator.trim().toLowerCase() : null;
+    const cityFilterLower = filters.city
+      ? normalizeGm1708City(filters.city).toLowerCase() || filters.city.trim().toLowerCase()
+      : null;
     const powerFilter = filters.power || 'all';
     const eventTypeFilter = filters.eventType || 'all';
     const sourceFilter = filters.source || 'all';
 
     const result: ChargingOccupancyEvent[] = [];
     for (const ev of rawEvents) {
+      if (!isCleanLivePollEvent(ev)) continue;
       if (eventTypeFilter !== 'all' && ev.type !== eventTypeFilter) continue;
       if (sourceFilter !== 'all' && ev.source !== sourceFilter) continue;
 
@@ -2158,7 +2198,7 @@ export class ChargingStatsStore {
       const p = feat?.properties;
 
       const address = ev.address || p?.address || p?.name || 'Laadpaal';
-      const city = ev.city || p?.city || 'Steenwijkerland';
+      const city = resolveCanonicalEventCity(ev.city, p?.city, p?.postal_code);
       const operatorName = ev.operatorName || p?.operator_name || 'Onbekende aanbieder';
       const isFast =
         typeof ev.isFastCharger === 'boolean' ? ev.isFastCharger : Boolean(p?.is_fast_charger);
@@ -2169,6 +2209,7 @@ export class ChargingStatsStore {
       if (powerFilter === 'fast' && !isFast) continue;
       if (powerFilter === 'regular' && isFast) continue;
       if (opFilterLower && operatorName.toLowerCase() !== opFilterLower) continue;
+      if (cityFilterLower && city.toLowerCase() !== cityFilterLower) continue;
 
       result.push({
         id: ev.id,
@@ -2268,11 +2309,18 @@ export class ChargingStatsStore {
   ): Array<NdwGeoJsonFeature<NdwChargingProperties>> {
     const powerFilter = filters.power || 'all';
     const opFilterLower = filters.operator ? filters.operator.trim().toLowerCase() : null;
+    const cityFilterLower = filters.city
+      ? normalizeGm1708City(filters.city).toLowerCase() || filters.city.trim().toLowerCase()
+      : null;
     return gm1708Features.filter((f) => {
       const p = f.properties;
       if (powerFilter === 'fast' && !p.is_fast_charger) return false;
       if (powerFilter === 'regular' && p.is_fast_charger) return false;
       if (opFilterLower && (p.operator_name || '').toLowerCase() !== opFilterLower) return false;
+      if (cityFilterLower) {
+        const stationCity = (normalizeGm1708City(p.city, p.postal_code) || '').toLowerCase();
+        if (stationCity !== cityFilterLower) return false;
+      }
       return true;
     });
   }
@@ -2287,6 +2335,10 @@ export class ChargingStatsStore {
     const parts = ['brandstof-gm1708', dataset, periodSlug];
     if (filters.power && filters.power !== 'all') parts.push(filters.power);
     if (filters.eventType && filters.eventType !== 'all') parts.push(filters.eventType);
+    if (filters.city) {
+      const slug = slugifyFilenamePart(filters.city);
+      if (slug) parts.push(slug);
+    }
     if (filters.operator) {
       const slug = slugifyFilenamePart(filters.operator);
       if (slug) parts.push(slug);
@@ -2312,7 +2364,8 @@ export class ChargingStatsStore {
       eventType: rawFilters?.eventType || 'all',
       power: rawFilters?.power || 'all',
       operator: rawFilters?.operator || null,
-      source: rawFilters?.source || 'all',
+      city: rawFilters?.city || null,
+      source: rawFilters?.source || 'live_poll',
     };
 
     const esc = (v: unknown) => {
@@ -2528,7 +2581,8 @@ export class ChargingStatsStore {
       eventType: rawFilters?.eventType || 'all',
       power: rawFilters?.power || 'all',
       operator: rawFilters?.operator || null,
-      source: rawFilters?.source || 'all',
+      city: rawFilters?.city || null,
+      source: rawFilters?.source || 'live_poll',
     };
 
     const { startMs, endMs, periodSlug, periodLabel } = this.resolveExportWindow(filters, nowMs);
