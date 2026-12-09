@@ -969,7 +969,7 @@ export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
             {/* Section 3: Recent Plug-in / Unplug Events Feed around Cursor */}
             <div className="px-4 py-2 border-b border-[#1b3829] flex items-center justify-between shrink-0">
               <span className="text-[11px] font-bold text-[#9bb0a4]">
-                Gebeurtenissen tot {formatClockNl(cursorMs, false)}
+                Gebeurtenissen tot {formatClockNl(cursorMs, range === 'week')}
               </span>
               <span className="font-mono tabular-nums text-[10.5px] text-[#60756a]">
                 {eventsSoFar.length} / {timeline.events.length}
@@ -1053,6 +1053,16 @@ export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
             </button>
 
             <div className="pointer-events-auto bg-[#0b1a13]/95 border border-[#1b3829] rounded-[4px] px-3 py-1.5 shadow-xl flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]">
+              {(selectedWeek || selectedDay) && timeline && (
+                <>
+                  <span className="font-mono text-[10.5px] font-bold text-[#f59e0b]">
+                    {timeline.period_label}
+                  </span>
+                  <span className="text-[#1b3829]" aria-hidden="true">
+                    |
+                  </span>
+                </>
+              )}
               <span className="font-mono tabular-nums font-extrabold text-[#f5f6f4]">
                 {formatClockNl(cursorMs, true)}
               </span>
@@ -1245,7 +1255,11 @@ export const ChargingTimelineView: React.FC<ChargingTimelineViewProps> = ({
                     range === 'week'
                   )}
                 </span>
-                <span className="text-[#10b981]">Nu</span>
+                <span className="text-[#10b981]">
+                  {selectedWeek || selectedDay
+                    ? formatClockNl(timeline.window_end_ms - 60_000, range === 'week')
+                    : 'Nu'}
+                </span>
               </div>
             )}
           </div>
