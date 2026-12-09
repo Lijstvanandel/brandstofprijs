@@ -69,7 +69,7 @@ export function useOslAuth(isEmbed: boolean) {
             error: err || undefined,
             error_description: errDesc || undefined,
           },
-          '*'
+          window.location.origin
         );
       } catch {}
       window.close();

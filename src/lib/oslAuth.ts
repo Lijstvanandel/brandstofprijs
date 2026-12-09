@@ -8,7 +8,7 @@ export const OSL_LOGOUT_UI_URL = `${OSL_ISSUER}/sso/logout`;
 export const OSL_DEFAULT_APP_ORIGIN = 'https://brandstofprijs.onafhankelijksteenwijkerland.nl';
 export const OSL_CLIENT_ID =
   ((import.meta as any)?.env?.VITE_OSL_CLIENT_ID as string | undefined)?.trim() ||
-  'vliegverkeer-radar';
+  'brandstofprijs';
 export const OSL_SCOPES = 'openid profile email export:csv export:json';
 
 export type ExportFormat = 'csv' | 'json';
@@ -112,8 +112,6 @@ export function getOslRedirectUri(): string {
       protocol === 'https:' &&
       (hostname === 'onafhankelijksteenwijkerland.nl' ||
         hostname.endsWith('.onafhankelijksteenwijkerland.nl') ||
-        hostname === 'steenwijkerland.nl' ||
-        hostname.endsWith('.steenwijkerland.nl') ||
         hostname === 'scientiarum.nl' ||
         hostname.endsWith('.scientiarum.nl'))
     ) {
@@ -328,8 +326,9 @@ export function buildOslLogoutUiUrl(returnUrl?: string): string {
     returnUrl ||
     (typeof window !== 'undefined' &&
     window.location.protocol === 'https:' &&
-    (window.location.hostname.endsWith('.onafhankelijksteenwijkerland.nl') ||
-      window.location.hostname.endsWith('.steenwijkerland.nl') ||
+    (window.location.hostname === 'onafhankelijksteenwijkerland.nl' ||
+      window.location.hostname.endsWith('.onafhankelijksteenwijkerland.nl') ||
+      window.location.hostname === 'scientiarum.nl' ||
       window.location.hostname.endsWith('.scientiarum.nl'))
       ? `${window.location.origin}/`
       : `${OSL_DEFAULT_APP_ORIGIN}/`);

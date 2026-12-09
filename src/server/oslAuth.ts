@@ -151,8 +151,8 @@ async function verifyJwtWithJwks(token: string): Promise<{
   }
 
   const iss = typeof payload.iss === 'string' ? payload.iss.replace(/\/+$/, '') : '';
-  if (iss && iss !== OSL_ISSUER) {
-    return { outcome: 'invalid_definitive', error: 'Onjuiste token issuer' };
+  if (!iss || iss !== OSL_ISSUER) {
+    return { outcome: 'invalid_definitive', error: 'Onjuiste of ontbrekende token issuer' };
   }
 
   const nowSec = Math.floor(Date.now() / 1000);
@@ -243,10 +243,13 @@ async function verifyViaRemoteEndpoint(token: string): Promise<OslVerifyResult> 
       ...(typeof data?.claims === 'object' && data.claims ? data.claims : {}),
       ...(typeof data?.user === 'object' && data.user ? data.user : {}),
       ...(data?.sub ? { sub: data.sub } : {}),
+      ...(data?.id !== undefined ? { id: data.id } : {}),
       ...(data?.email ? { email: data.email } : {}),
       ...(data?.name ? { name: data.name } : {}),
       ...(data?.username ? { username: data.username } : {}),
       ...(data?.role ? { role: data.role } : {}),
+      ...(typeof data?.is_member === 'boolean' ? { is_member: data.is_member } : {}),
+      ...(data?.membership_state ? { membership_state: data.membership_state } : {}),
       ...(data?.scope ? { scope: data.scope } : {}),
       ...(Array.isArray(data?.scopes) ? { scopes: data.scopes } : {}),
     };
