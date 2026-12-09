@@ -6,9 +6,13 @@ export const OSL_AUTHORIZE_URL = `${OSL_ISSUER}/authorize`;
 export const OSL_TOKEN_ENDPOINT = `${OSL_ISSUER}/api/auth/token`;
 export const OSL_LOGOUT_UI_URL = `${OSL_ISSUER}/sso/logout`;
 export const OSL_DEFAULT_APP_ORIGIN = 'https://brandstofprijs.onafhankelijksteenwijkerland.nl';
+const rawEnvClientId = (
+  (import.meta as any)?.env?.VITE_OSL_CLIENT_ID as string | undefined
+)?.trim();
 export const OSL_CLIENT_ID =
-  ((import.meta as any)?.env?.VITE_OSL_CLIENT_ID as string | undefined)?.trim() ||
-  'brandstofprijs';
+  rawEnvClientId && rawEnvClientId !== 'vliegverkeer-radar'
+    ? rawEnvClientId
+    : 'brandstofprijs';
 export const OSL_SCOPES = 'openid profile email export:csv export:json';
 
 export type ExportFormat = 'csv' | 'json';
