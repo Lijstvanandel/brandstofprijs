@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   ChargingAnalyticsResponse,
   ChargingArchiveDaySummary,
@@ -137,6 +138,50 @@ const MAX_REASONABLE_SESSION_MIN = 18 * 60; // 18 hours cap for OCPI-seeded or c
 const MIN_COMPLETED_SESSION_MIN = 2; // ignore sub-2m noise flips
 const MAX_HOURLY_BUCKETS = 24 * 365 * 2; // 2 years of accumulating hourly OHLC buckets (17,520)
 const MAX_CACHED_WEEKS_IN_MEM = 16;
+
+const DEFAULT_SEED_CSV_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../public/assets/aistudio/brandstof-gm1708-logging-compleet-2026-12-08_cbac3547.csv'
+);
+
+const CSV_STEENWIJKERLAND_STATION_CITY_FALLBACK: Record<string, string> = {
+  'NL-505-91057331': 'Giethoorn',
+  'NL-VLN-64087749': 'Steenwijk',
+  'NL-VLN-64087751': 'Steenwijk',
+  'NL-NUO-87031319-8e18-49b6-bdc8-2ee0d6e39e45': 'Steenwijk',
+};
+
+export interface ChargingStatsStoreOptions {
+  seedCsvPaths?: string[];
+}
+
+function parseSemicolonCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ';') {
+      out.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur);
+  return out;
+}
 
 function isCleanLivePollEvent(ev: PersistedChargingEvent | null | undefined): ev is PersistedChargingEvent {
   if (!ev || typeof ev.tsMs !== 'number' || !Number.isFinite(ev.tsMs) || !ev.stationId) {
@@ -278,7 +323,7 @@ export class ChargingStatsStore {
   private weekDedupSets = new Map<string, Set<string>>();
   private pendingWeekAppends = new Map<string, PersistedChargingEvent[]>();
 
-  constructor(cacheDir: string) {
+  constructor(cacheDir: string, options?: ChargingStatsStoreOptions) {
     this.filePath = path.join(cacheDir, 'gm1708-charging-occupancy.json');
     this.backupFilePath = path.join(cacheDir, 'gm1708-charging-occupancy.bak.json');
     this.logsDir = path.join(cacheDir, 'logs');
@@ -286,6 +331,8 @@ export class ChargingStatsStore {
     this.ensureLogsDir();
     this.scanExistingLogArchives();
     this.migrateLegacyInlineEvents();
+    const seedPaths = options?.seedCsvPaths ?? [DEFAULT_SEED_CSV_PATH];
+    this.importSeedCsvArchives(seedPaths);
   }
 
   private ensureLogsDir(): void {
@@ -537,6 +584,266 @@ export class ChargingStatsStore {
     this.saveToDisk(true);
     if (migrated > 0) {
       console.log(`Gemigreerd naar opbouwend weekarchief: ${migrated} zuivere live_poll events.`);
+    }
+  }
+
+  private estimateFleetOperationalForBackfill(): number {
+    const stationList = Object.values(this.state.stations);
+    if (stationList.length >= 100 && this.state.observedMinutes > 0) {
+      let sumOperational = 0;
+      for (const st of stationList) {
+        if (st.observedMinutes > 0) {
+          sumOperational += st.totalConnectorMinutes / st.observedMinutes;
+        }
+      }
+      const rounded = Math.round(sumOperational);
+      if (rounded >= 200) return rounded;
+    }
+    return 472;
+  }
+
+  private importSeedCsvArchives(seedCsvPaths: string[]): void {
+    const parsedSeedEvents: PersistedChargingEvent[] = [];
+    const seenSeedKeys = new Set<string>();
+
+    for (const csvPath of seedCsvPaths) {
+      if (!csvPath || !fs.existsSync(csvPath)) continue;
+      try {
+        const raw = fs.readFileSync(csvPath, 'utf8').replace(/^\uFEFF/, '');
+        const lines = raw.split(/\r?\n/);
+        if (lines.length < 2) continue;
+
+        const headerCols = parseSemicolonCsvLine(lines[0].trim()).map((h) => h.trim().toLowerCase());
+        const colIdx = new Map<string, number>();
+        headerCols.forEach((h, i) => colIdx.set(h, i));
+
+        const idxIso = colIdx.get('tijdstip_iso') ?? 0;
+        const idxEventId = colIdx.get('event_id') ?? 4;
+        const idxStationId = colIdx.get('station_id') ?? 5;
+        const idxAddress = colIdx.get('adres') ?? 6;
+        const idxCity = colIdx.get('plaats') ?? 7;
+        const idxOperator = colIdx.get('aanbieder') ?? 8;
+        const idxType = colIdx.get('type_laadpaal') ?? 9;
+        const idxMaxKw = colIdx.get('max_vermogen_kw') ?? 10;
+        const idxAction = colIdx.get('actie') ?? 11;
+        const idxDelta = colIdx.get('delta') ?? 12;
+        const idxPrevOcc = colIdx.get('bezet_voor') ?? 13;
+        const idxNewOcc = colIdx.get('bezet_na') ?? 14;
+        const idxTotalConn = colIdx.get('totaal_laadpunten') ?? 15;
+        const idxSource = colIdx.get('bron') ?? 16;
+        const idxLat = colIdx.get('lat') ?? 17;
+        const idxLon = colIdx.get('lon') ?? 18;
+
+        for (let i = 1; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line) continue;
+          const cols = parseSemicolonCsvLine(line);
+          if (cols.length < 17) continue;
+
+          const source = (cols[idxSource] || '').trim();
+          if (source !== 'live_poll') continue;
+
+          const tsMs = Date.parse((cols[idxIso] || '').trim());
+          const stationId = (cols[idxStationId] || '').trim();
+          if (!Number.isFinite(tsMs) || tsMs <= 0 || !stationId) continue;
+
+          const rawAction = (cols[idxAction] || '').trim().toLowerCase();
+          const evType: 'plug_in' | 'unplug' | null =
+            rawAction === 'aansluiten' || rawAction === 'plug_in'
+              ? 'plug_in'
+              : rawAction === 'loskoppelen' || rawAction === 'afkoppelen' || rawAction === 'unplug'
+                ? 'unplug'
+                : null;
+          if (!evType) continue;
+
+          const delta = Math.max(1, Math.round(Number(cols[idxDelta]) || 1));
+          const prevOccupied = Math.max(0, Math.round(Number(cols[idxPrevOcc]) || 0));
+          const newOccupied = Math.max(0, Math.round(Number(cols[idxNewOcc]) || 0));
+          const totalConnectors = Math.max(0, Math.round(Number(cols[idxTotalConn]) || 0));
+
+          const evId = (cols[idxEventId] || '').trim() || `ev_${stationId}_${tsMs}_${evType}`;
+          if (evId.startsWith('ocpi_')) continue;
+
+          const minuteBucket = Math.floor(tsMs / 60_000);
+          const dedupKey = `live|${stationId}|${evType}|${minuteBucket}`;
+          if (seenSeedKeys.has(dedupKey)) continue;
+          seenSeedKeys.add(dedupKey);
+
+          const rawCity = (cols[idxCity] || '').trim();
+          let city = normalizeGm1708City(rawCity);
+          if ((!city || city === 'Steenwijkerland') && CSV_STEENWIJKERLAND_STATION_CITY_FALLBACK[stationId]) {
+            city = CSV_STEENWIJKERLAND_STATION_CITY_FALLBACK[stationId];
+          }
+
+          const rawPowerType = (cols[idxType] || '').trim().toLowerCase();
+          const maxKwRaw = (cols[idxMaxKw] || '').trim().replace(',', '.');
+          const maxPowerKw = maxKwRaw !== '' && Number.isFinite(Number(maxKwRaw)) ? Number(maxKwRaw) : null;
+          const isFastCharger = rawPowerType.includes('snellader') || rawPowerType.includes('fast');
+
+          const latNum = Number((cols[idxLat] || '').trim().replace(',', '.'));
+          const lonNum = Number((cols[idxLon] || '').trim().replace(',', '.'));
+
+          const ev: PersistedChargingEvent = {
+            id: evId,
+            dedupKey,
+            tsMs,
+            stationId,
+            type: evType,
+            delta,
+            prevOccupied,
+            newOccupied,
+            totalConnectors,
+            source: 'live_poll',
+            address: (cols[idxAddress] || '').trim() || 'Laadpaal',
+            city: city || 'Steenwijkerland',
+            operatorName: (cols[idxOperator] || '').trim() || 'Onbekende aanbieder',
+            isFastCharger,
+            maxPowerKw,
+            lon: Number.isFinite(lonNum) ? lonNum : undefined,
+            lat: Number.isFinite(latNum) ? latNum : undefined,
+          };
+          if (!isCleanLivePollEvent(ev)) continue;
+          parsedSeedEvents.push(ev);
+        }
+      } catch (err) {
+        console.warn(`Kon historisch CSV-seedbestand (${csvPath}) niet verwerken:`, err);
+      }
+    }
+
+    if (parsedSeedEvents.length === 0) return;
+    parsedSeedEvents.sort((a, b) => a.tsMs - b.tsMs);
+
+    // Group candidate events by ISO week and merge idempotently into NDJSON logs without touching existing rows
+    const candidatesByWeek = new Map<string, PersistedChargingEvent[]>();
+    for (const ev of parsedSeedEvents) {
+      const wk = getAmsterdamIsoWeekKey(ev.tsMs);
+      let arr = candidatesByWeek.get(wk);
+      if (!arr) {
+        arr = [];
+        candidatesByWeek.set(wk, arr);
+      }
+      arr.push(ev);
+    }
+
+    let importedEventsCount = 0;
+    const touchedWeeks: string[] = [];
+
+    for (const [weekKey, candidates] of candidatesByWeek.entries()) {
+      const { events, dedup } = this.ensureWeekLoaded(weekKey);
+      const existingIds = new Set<string>(events.map((e) => e.id));
+      let addedToWeek = 0;
+
+      for (const ev of candidates) {
+        if ((ev.dedupKey && dedup.has(ev.dedupKey)) || existingIds.has(ev.id)) {
+          continue;
+        }
+        if (ev.dedupKey) dedup.add(ev.dedupKey);
+        existingIds.add(ev.id);
+        events.push(ev);
+        this.indexEventInMeta(ev, weekKey);
+        addedToWeek += 1;
+      }
+
+      if (addedToWeek > 0) {
+        events.sort((a, b) => a.tsMs - b.tsMs);
+        this.rewriteCleanWeekFile(weekKey, events);
+        importedEventsCount += addedToWeek;
+        touchedWeeks.push(weekKey);
+      }
+    }
+
+    // Backfill missing hourly OHLC buckets within the CSV's recorded span from exact ground-truth station states
+    // Never overwrite hours that already have live polled samples.
+    let backfilledHours = 0;
+    const hourMs = 3_600_000;
+    const firstHour = Math.floor(parsedSeedEvents[0].tsMs / hourMs) * hourMs;
+    const lastHour = Math.floor(parsedSeedEvents[parsedSeedEvents.length - 1].tsMs / hourMs) * hourMs;
+    const fleetOperational = this.estimateFleetOperationalForBackfill();
+
+    const stationOcc = new Map<string, number>();
+    for (const ev of parsedSeedEvents) {
+      if (!stationOcc.has(ev.stationId)) {
+        stationOcc.set(ev.stationId, ev.prevOccupied);
+      }
+    }
+    let runningOcc = 0;
+    for (const v of stationOcc.values()) {
+      runningOcc += v;
+    }
+
+    let evIdx = 0;
+    for (let hTs = firstHour; hTs <= lastHour; hTs += hourMs) {
+      const openOcc = runningOcc;
+      let highOcc = openOcc;
+      let lowOcc = openOcc;
+      let plugIns = 0;
+      let unplugs = 0;
+
+      while (evIdx < parsedSeedEvents.length && parsedSeedEvents[evIdx].tsMs < hTs + hourMs) {
+        const ev = parsedSeedEvents[evIdx++];
+        const prev = stationOcc.get(ev.stationId) ?? ev.prevOccupied;
+        stationOcc.set(ev.stationId, ev.newOccupied);
+        runningOcc = Math.max(0, Math.min(fleetOperational, runningOcc + (ev.newOccupied - prev)));
+        if (runningOcc > highOcc) highOcc = runningOcc;
+        if (runningOcc < lowOcc) lowOcc = runningOcc;
+        if (ev.type === 'plug_in') plugIns += ev.delta;
+        else unplugs += ev.delta;
+      }
+
+      const closeOcc = runningOcc;
+      const { key: hourKey, iso: hourIso } = formatHourKey(new Date(hTs));
+      const existingBucket = this.state.hourly[hourKey];
+      if (!existingBucket || existingBucket.samples <= 0) {
+        const avgOcc = (openOcc + closeOcc) / 2;
+        const pct = (occ: number) =>
+          fleetOperational > 0 ? round1((occ / fleetOperational) * 100) : 0;
+        const avgPct = pct(avgOcc);
+        const openPct = pct(openOcc);
+        const highPct = Math.max(pct(highOcc), openPct, avgPct);
+        const lowPct = Math.min(pct(lowOcc), openPct, avgPct);
+        const closePct = pct(closeOcc);
+
+        this.state.hourly[hourKey] = {
+          hourKey,
+          hourIso,
+          samples: 1,
+          occupancyPctSum: avgPct,
+          openOccupancyPct: openPct,
+          highOccupancyPct: highPct,
+          lowOccupancyPct: lowPct,
+          closeOccupancyPct: closePct,
+          occupiedConnectorsSum: round1(avgOcc),
+          outageLocationsSum: 0,
+          plugIns,
+          unplugs,
+        };
+        backfilledHours += 1;
+      }
+    }
+
+    // Ensure trackingSinceIso covers the earliest archived live_poll event
+    let updatedTrackingSince = false;
+    let earliestArchivedMs: number | null = null;
+    for (const wm of this.weekMetaMap.values()) {
+      if (wm.earliestTsMs !== null && (earliestArchivedMs === null || wm.earliestTsMs < earliestArchivedMs)) {
+        earliestArchivedMs = wm.earliestTsMs;
+      }
+    }
+    const curTrackingMs = Date.parse(this.state.trackingSinceIso);
+    if (
+      earliestArchivedMs !== null &&
+      (!Number.isFinite(curTrackingMs) || earliestArchivedMs < curTrackingMs)
+    ) {
+      this.state.trackingSinceIso = new Date(earliestArchivedMs).toISOString();
+      updatedTrackingSince = true;
+    }
+
+    if (importedEventsCount > 0 || backfilledHours > 0 || updatedTrackingSince) {
+      this.dirty = true;
+      this.saveToDisk(true);
+      console.log(
+        `Historisch GM1708-archief samengevoegd: +${importedEventsCount} live_poll events (${touchedWeeks.join(', ') || 'geen nieuwe weken'}), +${backfilledHours} uur-buckets hersteld.`
+      );
     }
   }
 
@@ -1884,15 +2191,14 @@ export class ChargingStatsStore {
       const postEvents = postWindowEventsByStation.get(stationId) || [];
       const maxCap = Math.max(1, meta.operational || meta.total);
 
-      // Walk backwards from liveOccupied across post-window events to reach windowEndMs
+      // Determine exact occupancy at windowEndMs & windowStartMs:
+      // Prefer postEvents[0].prevOccupied (unaffected by later downtime gaps) or recorded ground-truth
+      // stEvents bounds when an unlogged downtime gap separates this historical window from later polls.
       let occAtEnd = meta.liveOccupied;
-      for (let i = postEvents.length - 1; i >= 0; i--) {
-        const ev = postEvents[i];
-        if (ev.type === 'plug_in') {
-          occAtEnd = Math.max(0, occAtEnd - ev.delta);
-        } else {
-          occAtEnd = Math.min(maxCap, occAtEnd + ev.delta);
-        }
+      const postGapMs =
+        postEvents.length > 0 ? postEvents[0].tsMs - windowEndMs : nowMs - windowEndMs;
+      if (postEvents.length > 0 && Number.isFinite(postEvents[0].prevOccupied)) {
+        occAtEnd = Math.max(0, Math.min(maxCap, postEvents[0].prevOccupied));
       }
 
       if (stEvents.length === 0) {
@@ -1909,6 +2215,19 @@ export class ChargingStatsStore {
         } else {
           occBack = Math.min(maxCap, occBack + ev.delta);
         }
+      }
+
+      // If this historical window had a downtime gap afterwards (so post-window anchor drifted from
+      // the logged end state), anchor cleanly to the logged ground-truth chain start.
+      const lastInWindow = stEvents[stEvents.length - 1];
+      const firstInWindow = stEvents[0];
+      if (
+        postGapMs > 2 * 3_600_000 &&
+        Number.isFinite(firstInWindow.prevOccupied) &&
+        Number.isFinite(lastInWindow.newOccupied) &&
+        occAtEnd !== Math.max(0, Math.min(maxCap, lastInWindow.newOccupied))
+      ) {
+        occBack = Math.max(0, Math.min(maxCap, firstInWindow.prevOccupied));
       }
       baselineOccupied[stationId] = occBack;
 
