@@ -265,6 +265,7 @@ function slugifyFilenamePart(raw: string): string {
 
 export class ChargingStatsStore {
   private readonly filePath: string;
+  private readonly backupFilePath: string;
   private readonly logsDir: string;
   private state: PersistedChargingStoreState;
   private dirty = false;
@@ -279,6 +280,7 @@ export class ChargingStatsStore {
 
   constructor(cacheDir: string) {
     this.filePath = path.join(cacheDir, 'gm1708-charging-occupancy.json');
+    this.backupFilePath = path.join(cacheDir, 'gm1708-charging-occupancy.bak.json');
     this.logsDir = path.join(cacheDir, 'logs');
     this.state = this.loadFromDisk();
     this.ensureLogsDir();
@@ -313,18 +315,16 @@ export class ChargingStatsStore {
     };
   }
 
-  private loadFromDisk(): PersistedChargingStoreState {
+  private tryParseStateFile(targetPath: string): PersistedChargingStoreState | null {
     try {
-      if (!fs.existsSync(this.filePath)) {
-        return this.createEmptyState();
-      }
-      const raw = JSON.parse(fs.readFileSync(this.filePath, 'utf8'));
+      if (!fs.existsSync(targetPath)) return null;
+      const raw = JSON.parse(fs.readFileSync(targetPath, 'utf8'));
       if (
         !raw ||
         (raw.version !== STORE_VERSION && raw.version !== 2 && raw.version !== 1) ||
         typeof raw.stations !== 'object'
       ) {
-        return this.createEmptyState();
+        return null;
       }
       return {
         version: STORE_VERSION,
@@ -338,8 +338,21 @@ export class ChargingStatsStore {
         events: Array.isArray(raw.events) ? raw.events : undefined,
       };
     } catch {
-      return this.createEmptyState();
+      return null;
     }
+  }
+
+  private loadFromDisk(): PersistedChargingStoreState {
+    const primary = this.tryParseStateFile(this.filePath);
+    if (primary) return primary;
+
+    const backup = this.tryParseStateFile(this.backupFilePath);
+    if (backup) {
+      console.warn('Hoofd-bezettingsbestand hersteld vanuit gm1708-charging-occupancy.bak.json');
+      return backup;
+    }
+
+    return this.createEmptyState();
   }
 
   private indexEventInMeta(ev: PersistedChargingEvent, weekKey: string): void {
@@ -632,8 +645,16 @@ export class ChargingStatsStore {
         stations: this.state.stations,
         hourly: this.state.hourly,
       };
+      const serialized = JSON.stringify(snapshot);
+      if (fs.existsSync(this.filePath) && this.state.observedPolls > 0) {
+        try {
+          fs.copyFileSync(this.filePath, this.backupFilePath);
+        } catch {
+          // best-effort backup before atomic replace
+        }
+      }
       const tmp = `${this.filePath}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(snapshot), 'utf8');
+      fs.writeFileSync(tmp, serialized, 'utf8');
       fs.renameSync(tmp, this.filePath);
       this.dirty = false;
       this.lastSavedAt = now;

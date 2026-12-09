@@ -52,7 +52,43 @@ function resolveServerPort(): number {
 const PORT = resolveServerPort();
 const FALLBACK_POLYGON_FILE = path.resolve(__dirname, 'src/data/steenwijkerlandPolygon.json');
 const ADJACENT_POLYGONS_FILE = path.resolve(__dirname, 'src/data/adjacentMunicipalities.json');
-const NDW_CACHE_DIR = path.resolve(__dirname, 'src/data/ndw-cache');
+const DEFAULT_NDW_CACHE_DIR = path.resolve(__dirname, 'src/data/ndw-cache');
+
+function copyDirRecursiveIfMissing(srcDir: string, destDir: string): void {
+  if (!fs.existsSync(srcDir)) return;
+  fs.mkdirSync(destDir, { recursive: true });
+  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    const srcPath = path.join(srcDir, entry.name);
+    const destPath = path.join(destDir, entry.name);
+    if (entry.isDirectory()) {
+      copyDirRecursiveIfMissing(srcPath, destPath);
+    } else if (entry.isFile() && !fs.existsSync(destPath)) {
+      fs.copyFileSync(srcPath, destPath);
+    }
+  }
+}
+
+function resolveNdwDataDir(): string {
+  const customDir = process.env.NDW_DATA_DIR?.trim();
+  if (!customDir) return DEFAULT_NDW_CACHE_DIR;
+
+  const targetDir = path.resolve(customDir);
+  try {
+    fs.mkdirSync(targetDir, { recursive: true });
+    const targetStats = path.join(targetDir, 'gm1708-charging-occupancy.json');
+    const legacyStats = path.join(DEFAULT_NDW_CACHE_DIR, 'gm1708-charging-occupancy.json');
+    if (!fs.existsSync(targetStats) && fs.existsSync(legacyStats)) {
+      copyDirRecursiveIfMissing(DEFAULT_NDW_CACHE_DIR, targetDir);
+      console.log(`Bestaande NDW-metingen gemigreerd van ${DEFAULT_NDW_CACHE_DIR} naar ${targetDir}`);
+    }
+    return targetDir;
+  } catch (err) {
+    console.warn(`Kon NDW_DATA_DIR (${targetDir}) niet gebruiken, val terug op ${DEFAULT_NDW_CACHE_DIR}:`, err);
+    return DEFAULT_NDW_CACHE_DIR;
+  }
+}
+
+const NDW_CACHE_DIR = resolveNdwDataDir();
 
 const ndwWorker = new NdwWorker(FALLBACK_POLYGON_FILE, ADJACENT_POLYGONS_FILE, NDW_CACHE_DIR);
 
